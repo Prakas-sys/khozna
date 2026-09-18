@@ -1010,8 +1010,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               border: Border.all(
                                 color: isSelected
                                     ? AppTheme.brandColor
-                                    : const Color(0xFFCBD5E1),
-                                width: 1.2,
+                                    : const Color(0xFFF1F5F9),
+                                width: 1,
                               ),
                             ),
                             child: Text(
@@ -1106,8 +1106,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         color: const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: const Color(0xFFE2E8F0),
-                          width: 1.2,
+                          color: const Color(0xFFF1F5F9),
+                          width: 1,
                         ),
                       ),
                       child: Column(
@@ -1351,7 +1351,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
+        border: Border.all(color: const Color(0xFFF1F5F9), width: 1),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -1423,7 +1423,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
+        border: Border.all(color: const Color(0xFFF1F5F9), width: 1),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -1540,8 +1540,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           color: isSelected ? AppTheme.brandColor : const Color(0xFFF1F5F9),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? AppTheme.brandColor : const Color(0xFFCBD5E1),
-            width: 1.2,
+            color: isSelected ? AppTheme.brandColor : const Color(0xFFF1F5F9),
+            width: 1,
           ),
         ),
         child: Text(
@@ -1568,7 +1568,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
+        border: Border.all(color: const Color(0xFFF1F5F9), width: 1),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -1666,7 +1666,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             decoration: InputDecoration(
               isDense: true,
               filled: true,
-              fillColor: enabled ? Colors.white : const Color(0xFFF8FAFC),
+              fillColor: enabled ? const Color(0xFFF8FAFC) : const Color(0xFFF1F5F9),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 14,
                 vertical: 13,
@@ -1694,29 +1694,29 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: const BorderSide(
-                  color: Color(0xFFE2E8F0),
-                  width: 1.5,
+                  color: Color(0xFFF1F5F9),
+                  width: 1.0,
                 ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: const BorderSide(
-                  color: Color(0xFFE2E8F0),
-                  width: 1.5,
+                  color: Color(0xFFF1F5F9),
+                  width: 1.0,
                 ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: const BorderSide(
                   color: AppTheme.brandColor,
-                  width: 1.8,
+                  width: 1.5,
                 ),
               ),
               disabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: const BorderSide(
-                  color: Color(0xFFE2E8F0),
-                  width: 1.2,
+                  color: Color(0xFFF1F5F9),
+                  width: 1.0,
                 ),
               ),
               suffixIcon: !enabled
@@ -1759,7 +1759,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             decoration: BoxDecoration(
               color: const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+              border: Border.all(color: const Color(0xFFF1F5F9), width: 1.0),
             ),
             child: (file != null || url != null)
                 ? ClipRRect(
