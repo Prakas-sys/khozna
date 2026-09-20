@@ -1,6 +1,6 @@
 # Developer Setup & Operations Guide
 
-This guide walks new developers through setting up, running, testing, and building the Khozna system.
+This guide walks developers through setting up, running, testing, building, and maintaining the Khozna system cleanly.
 
 ---
 
@@ -15,7 +15,18 @@ Ensure you have the following installed on your development machine:
 
 ---
 
-## 2. Getting Started & Setup
+## 2. Minimalist Code Standards (Senior Developer Principle)
+
+All code written in this repository must follow the **KISS (Keep It Simple)** and **YAGNI (You Aren't Gonna Need It)** principles:
+
+- **Concise & Direct**: Solve problems with the minimum, cleanest code necessary. No bloated wrappers or over-engineered abstractions.
+- **Surgical Edits**: Keep changes localized to the smallest footprint needed.
+- **No AI Comment Clutter**: Do not write obvious syntax comments (e.g. `// Build method`). Comment only complex business logic.
+- **Production-Ready**: 100% functional code with no stub placeholders or fake hardcoded data.
+
+---
+
+## 3. Getting Started & Setup
 
 ### A. Run the Flutter Mobile App (`lib/`)
 ```bash
@@ -49,7 +60,7 @@ npm start
 
 ---
 
-## 3. Code Quality & Linter Checks
+## 4. Code Quality & Linter Checks
 
 Run code analysis before committing:
 
@@ -60,13 +71,3 @@ flutter analyze
 # Admin Web Dashboard linter
 cd admin_dashboard_web && npm run lint
 ```
-
----
-
-## 4. AI Development Workflows
-
-When pair-programming with AI assistants in this repository, you can trigger specialized workflows using slash commands:
-
-- **`/plan`**: Create an implementation plan before making major code changes.
-- **`/flutter-build`**: Incrementally diagnose and fix Dart compiler or analyzer errors.
-- **`/code-review`**: Conduct an automated code review on your local changes.

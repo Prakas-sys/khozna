@@ -28,10 +28,12 @@
 
 All detailed project documentation is organized under the [`docs/`](file:///d:/STARTUP/Khozna/KHOZNA.COM/docs/README.md) directory:
 
+- 📋 **[Product Requirements Document (PRD)](file:///d:/STARTUP/Khozna/KHOZNA.COM/docs/PRD.md)**
 - 📖 **[Documentation Hub](file:///d:/STARTUP/Khozna/KHOZNA.COM/docs/README.md)**
 - 📁 **[Project Structure Guide](file:///d:/STARTUP/Khozna/KHOZNA.COM/docs/PROJECT_STRUCTURE.md)**
 - 🏗️ **[System Architecture (Supabase, Cloudinary, Firebase)](file:///d:/STARTUP/Khozna/KHOZNA.COM/docs/ARCHITECTURE.md)**
 - 🚀 **[Developer Setup & Quickstart](file:///d:/STARTUP/Khozna/KHOZNA.COM/docs/DEVELOPER_GUIDE.md)**
+- 🎨 **[Airbnb UI/UX Design Guidelines](file:///d:/STARTUP/Khozna/KHOZNA.COM/docs/DESIGN_GUIDELINES.md)**
 
 ---
 
