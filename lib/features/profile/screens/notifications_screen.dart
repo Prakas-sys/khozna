@@ -110,8 +110,29 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         final userId = copy['user_id']?.toString() ?? '';
         final senderId = copy['sender_id']?.toString() ?? '';
 
-        final isOwnerRecipient = (userId.isNotEmpty && userId == currentUserId) || (senderId.isNotEmpty && senderId != currentUserId);
+        final isOwnerRecipient = (userId.isNotEmpty && userId == currentUserId) ||
+            (senderId.isNotEmpty && senderId != currentUserId);
 
+        // ──────────────────────────────────────────────────────────────────
+        // CRITICAL: If the DB already has an explicit request type, TRUST IT
+        // completely — do NOT reclassify via message-content sniffing.
+        // ──────────────────────────────────────────────────────────────────
+        if (rawType == 'booking_request') {
+          copy['type'] = 'booking_request';
+          copy['title'] = 'New Booking Request';
+          if (isOwnerRecipient) copy['is_owner_notification'] = true;
+          copy['message'] = _cleanMessage(rawMsg);
+          return copy;
+        }
+        if (rawType == 'visit_request') {
+          copy['type'] = 'visit_request';
+          copy['title'] = 'New Visit Request';
+          if (isOwnerRecipient) copy['is_owner_notification'] = true;
+          copy['message'] = _cleanMessage(rawMsg);
+          return copy;
+        }
+
+        // For all other types, use existing classification
         final isDeclined = rawType == 'payment_declined' ||
             ((rawTitle.contains('Declined') ||
                 rawTitle.contains('Denied') ||
@@ -130,16 +151,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             rawTitle.contains('भुक्तानी प्राप्त');
 
         final isBookingReq = !isPayment &&
-            (rawType == 'booking_request' ||
-                (rawTitle.contains('Booking') && !rawTitle.contains('Visit')) ||
-                rawMsg.contains('requested to book'));
+            (rawMsg.contains('requested to book') ||
+                (rawTitle.contains('Booking') && !rawTitle.contains('Visit')));
 
         final isVisitReq = !isPayment && !isBookingReq &&
-            (rawType == 'visit_request' ||
-                rawType == 'visit_accepted' ||
+            (rawType == 'visit_accepted' ||
                 rawTitle.contains('Visit') ||
-                rawMsg.contains('visit') ||
-                rawMsg.contains('requested to schedule a property visit'));
+                rawMsg.contains('requested to schedule a property visit') ||
+                rawMsg.contains('requested a visit'));
 
         if (isDeclined) {
           copy['type'] = 'payment_declined';
@@ -275,6 +294,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         final propTitle = req.propertyTitle ?? 'Your Property';
         final status = req.status;
         final timeStr = req.createdAt.toIso8601String();
+        // Use visitLiked as the definitive source of truth for request type
+        final isVisitReq = req.visitLiked == true;
         var guestProfile = guestProfiles[req.guestId] ?? {'id': req.guestId, 'full_name': 'Guest'};
         if (guestProfile['full_name'] == 'Khozna app' || guestProfile['full_name'] == null || guestProfile['full_name'].toString().trim().isEmpty) {
           guestProfile = Map<String, dynamic>.from(guestProfile);
@@ -284,15 +305,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         final existingIdx = combined.indexWhere((n) => n['booking_id']?.toString() == bId || n['id'] == synthId);
         if (existingIdx != -1) {
           // Merge rich details into the existing DB notification
+          // IMPORTANT: Override the type with the definitive visitLiked-based type
           final existing = combined[existingIdx];
           existing['is_owner_notification'] = true;
+          existing['type'] = isVisitReq ? 'visit_request' : 'booking_request';
+          existing['title'] = isVisitReq ? 'New Visit Request' : 'New Booking Request';
           existing['check_in'] = req.checkIn.toIso8601String();
           existing['guests'] = req.guestCount;
           existing['sender'] = guestProfile;
           existing['status'] = status;
+          if (existing['booking_id'] == null || existing['booking_id'].toString().isEmpty) {
+            existing['booking_id'] = bId;
+          }
           if (existing['property_title'] == null) existing['property_title'] = propTitle;
         } else if (!dismissedIds.contains(synthId)) {
-          final isVisitReq = req.visitLiked == true;
           if (status == 'pending_approval') {
             combined.add({
               'id': synthId,
@@ -327,12 +353,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       // Filter out any dismissed notification IDs
       combined.removeWhere((n) => dismissedIds.contains(n['id']?.toString()));
 
-      // Deduplicate notifications by booking_id or property_id + request_type to eliminate double cards
+      // DEDUPLICATION: By booking_id first, then by sender+property+type+time if no booking_id
       final List<Map<String, dynamic>> deduplicated = [];
       for (final n in combined) {
         final bId = n['booking_id']?.toString() ?? '';
         final propId = n['property_id']?.toString() ?? '';
         final nType = n['type']?.toString() ?? '';
+        final senderId2 = n['sender_id']?.toString() ?? (n['sender'] is Map ? n['sender']['id']?.toString() : null) ?? '';
         final createdAtStr = n['created_at']?.toString() ?? '';
         final nTime = DateTime.tryParse(createdAtStr) ?? DateTime.now();
 
@@ -341,20 +368,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           existingIndex = deduplicated.indexWhere((d) => d['booking_id']?.toString() == bId);
         }
 
+        // If booking_id not found, try matching by sender + property + type within 2 hours
         if (existingIndex == -1 && propId.isNotEmpty && (nType == 'booking_request' || nType == 'visit_request')) {
           existingIndex = deduplicated.indexWhere((d) {
             final dPropId = d['property_id']?.toString() ?? '';
             final dType = d['type']?.toString() ?? '';
-            if (dPropId == propId && (dType == 'booking_request' || dType == 'visit_request')) {
+            final dSenderId = d['sender_id']?.toString() ?? (d['sender'] is Map ? d['sender']['id']?.toString() : null) ?? '';
+            if (dPropId == propId && dType == nType) {
               final dTime = DateTime.tryParse(d['created_at']?.toString() ?? '') ?? DateTime.now();
-              return dTime.difference(nTime).abs().inMinutes < 10;
+              // Same sender + same property + same type within 2 hours = duplicate
+              final sameSender = senderId2.isNotEmpty && dSenderId.isNotEmpty && senderId2 == dSenderId;
+              final withinWindow = dTime.difference(nTime).abs().inHours < 2;
+              return sameSender && withinWindow;
             }
             return false;
           });
         }
 
         if (existingIndex != -1) {
-          // Merge rich details into single entry
+          // Merge — prefer the richer entry (e.g. synth has sender, check_in, guests)
           final existing = deduplicated[existingIndex];
           if (bId.isNotEmpty && (existing['booking_id'] == null || existing['booking_id'].toString().isEmpty)) {
             existing['booking_id'] = bId;
@@ -364,6 +396,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           if (n['guests'] != null && existing['guests'] == null) existing['guests'] = n['guests'];
           if (n['is_owner_notification'] == true) existing['is_owner_notification'] = true;
           if (n['property_title'] != null && existing['property_title'] == null) existing['property_title'] = n['property_title'];
+          // Always use the authoritative type/title from the richer (synth) entry when available
+          if (n['is_owner_notification'] == true && existing['is_owner_notification'] == true) {
+            if (n['type'] != null) existing['type'] = n['type'];
+            if (n['title'] != null) existing['title'] = n['title'];
+          }
         } else {
           deduplicated.add(n);
         }
@@ -1264,6 +1301,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     final String? propImg = note['property_image']?.toString() ?? (note['properties']?['images'] is List && (note['properties']?['images'] as List).isNotEmpty ? note['properties']['images'][0] : null);
 
+    final String noteType = note['type']?.toString().toLowerCase() ?? '';
+    final String tStr = note['title']?.toString().toLowerCase() ?? '';
+    final String mStr = note['message']?.toString().toLowerCase() ?? '';
+    final bool isVisitCard = (noteType == 'visit_request') ||
+        (noteType != 'booking_request' && (tStr.contains('visit') || mStr.contains('visit')));
+    final String requestCardTitle = isVisitCard ? 'New Visit Request' : 'New Booking Request';
+
     // Try structured check_in field first, then parse from message text
     final checkInRaw = note['check_in']?.toString() ?? cachedB?['check_in']?.toString();
     String scheduleLine = '';
@@ -1272,12 +1316,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (dt != null) {
         final formattedDate = DateFormat('MMM dd').format(dt);
         final formattedTime = DateFormat('h:mm a').format(dt);
-        final visitors = note['guests']?.toString() ?? cachedB?['guests']?.toString() ?? '1';
-        scheduleLine = '$formattedDate • $formattedTime • $visitors visitors';
+        final count = note['guests']?.toString() ?? cachedB?['guests']?.toString() ?? '1';
+        scheduleLine = isVisitCard
+            ? '$formattedDate • $formattedTime • $count visitors'
+            : '$formattedDate • $formattedTime • $count guest${count == "1" ? "" : "s"}';
       }
     }
     if (scheduleLine.isEmpty) {
-      // Parse from old message format: "...Visit date: 2026-09-19 09:00, Visitors: 2"
+      // Parse from old message format
       final msg = note['message']?.toString() ?? '';
       final dateMatch = RegExp(r'Visit date:\s*(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})').firstMatch(msg);
       final visitorMatch = RegExp(r'Visitors:\s*(\d+)').firstMatch(msg);
@@ -1286,8 +1332,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         if (dt != null) {
           final formattedDate = DateFormat('MMM dd').format(dt);
           final formattedTime = DateFormat('h:mm a').format(dt);
-          final visitors = visitorMatch?.group(1) ?? '2';
-          scheduleLine = '$formattedDate • $formattedTime • $visitors visitors';
+          final count = visitorMatch?.group(1) ?? '2';
+          scheduleLine = isVisitCard
+              ? '$formattedDate • $formattedTime • $count visitors'
+              : '$formattedDate • $formattedTime • $count guest${count == "1" ? "" : "s"}';
         }
       }
     }
@@ -1379,11 +1427,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            (note['type'] == 'visit_request' ||
-                                    (note['title']?.toString().toLowerCase().contains('visit') ?? false) ||
-                                    (note['message']?.toString().toLowerCase().contains('visit') ?? false))
-                                ? 'New Visit Request'
-                                : 'New Booking Request',
+                            requestCardTitle,
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 14,
                               fontWeight: FontWeight.w800,

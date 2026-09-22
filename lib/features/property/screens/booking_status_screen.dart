@@ -518,6 +518,7 @@ class _BookingStatusScreenState extends State<BookingStatusScreen>
   // ── AppBar ────────────────────────────────────────────────────────────────
 
   PreferredSizeWidget _buildAppBar() {
+    final isVisit = _booking.visitLiked == true;
     return AppBar(
       backgroundColor: _card,
       elevation: 0,
@@ -529,7 +530,7 @@ class _BookingStatusScreenState extends State<BookingStatusScreen>
         onPressed: () => Navigator.pop(context),
       ),
       title: Text(
-        'Visit Status',
+        isVisit ? 'Visit Status' : 'Booking Request Status',
         style: GoogleFonts.plusJakartaSans(
           color: _ink,
           fontWeight: FontWeight.w800,
@@ -721,11 +722,18 @@ class _BookingStatusScreenState extends State<BookingStatusScreen>
   // ── JOURNEY TRACKER ───────────────────────────────────────────────────
 
   Widget _buildJourneyTracker() {
-    const steps = [
-      _Step('Requested', Icons.send_rounded),
-      _Step('Visit', Icons.door_front_door_outlined),
-      _Step('Payment', Icons.receipt_rounded),
-    ];
+    final isVisit = _booking.visitLiked == true;
+    final steps = isVisit
+        ? const [
+            _Step('Requested', Icons.send_rounded),
+            _Step('Visit', Icons.door_front_door_outlined),
+            _Step('Payment', Icons.receipt_rounded),
+          ]
+        : const [
+            _Step('Requested', Icons.send_rounded),
+            _Step('Host Review', Icons.hourglass_empty_rounded),
+            _Step('Confirmed', Icons.check_circle_outline_rounded),
+          ];
 
     int current;
     switch (_booking.status) {
@@ -823,13 +831,16 @@ class _BookingStatusScreenState extends State<BookingStatusScreen>
   // ── UNIFIED RESERVATION TICKET CARD ──────────────────────────────────────
 
   Widget _buildUnifiedReservationCard() {
-    final bookingIdShort = _booking.id.length >= 8
-        ? _booking.id.substring(0, 8).toUpperCase()
-        : _booking.id.toUpperCase();
+    final isVisit = _booking.visitLiked == true;
+    final bookingIdShort = _booking.formattedBookingId;
     final isLocationUnlocked = _booking.status == 'visit_accepted' ||
         _booking.status == 'awaiting_payment' ||
         _booking.status == 'paid' ||
         _booking.status == 'confirmed';
+
+    final propImg = (widget.property?.images != null && widget.property!.images.isNotEmpty)
+        ? widget.property!.images.first
+        : (widget.property?.imageUrl ?? '');
 
     return Container(
       decoration: BoxDecoration(
@@ -851,14 +862,27 @@ class _BookingStatusScreenState extends State<BookingStatusScreen>
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: _brand.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.home_work_rounded, color: _brand, size: 22),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: propImg.isNotEmpty
+                      ? Image.network(
+                          propImg,
+                          width: 52,
+                          height: 52,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            width: 52,
+                            height: 52,
+                            color: _brand.withValues(alpha: 0.08),
+                            child: const Icon(Icons.home_work_rounded, color: _brand, size: 24),
+                          ),
+                        )
+                      : Container(
+                          width: 52,
+                          height: 52,
+                          color: _brand.withValues(alpha: 0.08),
+                          child: const Icon(Icons.home_work_rounded, color: _brand, size: 24),
+                        ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -866,7 +890,7 @@ class _BookingStatusScreenState extends State<BookingStatusScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _booking.propertyTitle ?? 'Property Listing',
+                        _booking.propertyTitle ?? widget.property?.title ?? 'Property Listing',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
@@ -882,7 +906,7 @@ class _BookingStatusScreenState extends State<BookingStatusScreen>
                             child: Text(
                               _isOwnerView
                                   ? 'Guest: ${_ownerProfile?.fullName ?? 'Guest'}'
-                                  : 'Owner: ${_ownerProfile?.fullName ?? widget.property?.ownerName ?? 'Owner'}',
+                                  : 'Host: ${_ownerProfile?.fullName ?? widget.property?.ownerName ?? 'Owner'}',
                               style: GoogleFonts.inter(fontSize: 12, color: _inkSub),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -956,29 +980,84 @@ class _BookingStatusScreenState extends State<BookingStatusScreen>
 
           _divider(),
 
-          // Section 2: Visit Date, Time & Ref Code
+          // Section 2: Dates, Guests, Total & Reference Code
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Column(
               children: [
-                _detailItemRow(
-                  Icons.calendar_today_rounded,
-                  'Schedule',
-                  '${DateFormat('EEE, d MMM yyyy').format(_booking.checkIn)} at ${DateFormat('h:mm a').format(_booking.checkIn)}',
-                ),
+                if (isVisit) ...[
+                  _detailItemRow(
+                    Icons.calendar_today_rounded,
+                    'Schedule',
+                    '${DateFormat('EEE, d MMM yyyy').format(_booking.checkIn)} at ${DateFormat('h:mm a').format(_booking.checkIn)}',
+                  ),
+                ] else ...[
+                  _detailItemRow(
+                    Icons.calendar_month_rounded,
+                    'Dates',
+                    '${DateFormat('MMM d').format(_booking.checkIn)} – ${DateFormat('MMM d, yyyy').format(_booking.checkOut)} (${_booking.nights} night${_booking.nights > 1 ? 's' : ''})',
+                  ),
+                  const SizedBox(height: 10),
+                  _detailItemRow(
+                    Icons.people_outline_rounded,
+                    'Guests',
+                    '${_booking.guestCount} guest${_booking.guestCount > 1 ? 's' : ''}',
+                  ),
+                  if (_booking.totalPrice > 0) ...[
+                    const SizedBox(height: 10),
+                    _detailItemRow(
+                      Icons.payments_outlined,
+                      'Total Due',
+                      'NPR ${NumberFormat('#,##0').format(_booking.totalPrice)}',
+                    ),
+                  ],
+                ],
                 const SizedBox(height: 10),
                 _detailItemRow(
                   Icons.tag_rounded,
                   'Reference',
-                  '#$bookingIdShort',
+                  bookingIdShort,
                   canCopy: true,
-                  copyValue: '#$bookingIdShort',
+                  copyValue: bookingIdShort,
                 ),
               ],
             ),
           ),
 
-          // Section 3: Property Directions (if unlocked)
+          // Section 3: Direct Payment Notice (For Bookings)
+          if (!isVisit) ...[
+            _divider(),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.verified_user_rounded, color: Color(0xFF16A34A), size: 18),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Pay Host directly upon check-in or approval. Khozna charges NPR 0 booking fees.',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: const Color(0xFF15803D),
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+
+          // Section 4: Property Directions (if unlocked)
           if (isLocationUnlocked) ...[
             _divider(),
             Padding(
@@ -1518,28 +1597,32 @@ class _BookingStatusScreenState extends State<BookingStatusScreen>
   // ── Status Config (Curated Senior UI Palette) ───────────────────────────────
 
   _StatusConfig _statusConfig(String status) {
+    final isVisit = _booking.visitLiked == true;
     switch (status) {
       case 'pending_approval':
-        return const _StatusConfig(
-          icon: Icons.hourglass_top_rounded,
-          color: Color(0xFFD97706),
-          bgColor: Color(0xFFFEF3C7),
-          borderColor: Color(0xFFF59E0B),
-          badgeLabel: 'Pending Approval',
-          title: 'Visit Requested',
-          subtitle:
-              'Your visit request has been sent to the owner. You\'ll be notified once accepted.',
+        return _StatusConfig(
+          icon: isVisit ? Icons.hourglass_top_rounded : Icons.calendar_today_rounded,
+          color: const Color(0xFFD97706),
+          bgColor: const Color(0xFFFEF3C7),
+          borderColor: const Color(0xFFF59E0B),
+          badgeLabel: isVisit ? 'Pending Visit Approval' : 'Pending Booking Approval',
+          title: isVisit ? 'Visit Requested' : 'Booking Request Sent',
+          subtitle: isVisit
+              ? 'Your visit request has been sent to the owner. You\'ll be notified once accepted.'
+              : 'Your booking request has been sent to the property owner. You\'ll be notified once accepted.',
         );
       case 'visit_accepted':
-        return const _StatusConfig(
+      case 'accepted':
+        return _StatusConfig(
           icon: Icons.check_circle_rounded,
-          color: Color(0xFF16A34A),
-          bgColor: Color(0xFFDCFCE7),
-          borderColor: Color(0xFF22C55E),
-          badgeLabel: 'Visit Approved',
-          title: 'Visit Approved!',
-          subtitle:
-              'The owner accepted your visit. Head over to inspect the property on schedule.',
+          color: const Color(0xFF16A34A),
+          bgColor: const Color(0xFFDCFCE7),
+          borderColor: const Color(0xFF22C55E),
+          badgeLabel: isVisit ? 'Visit Approved' : 'Booking Approved',
+          title: isVisit ? 'Visit Approved!' : 'Booking Request Approved!',
+          subtitle: isVisit
+              ? 'The owner accepted your visit. Head over to inspect the property on schedule.'
+              : 'The owner has accepted your booking request. Prepare for your stay!',
         );
       case 'awaiting_payment':
       case 'visit_liked':
@@ -1548,31 +1631,34 @@ class _BookingStatusScreenState extends State<BookingStatusScreen>
           color: Color(0xFF16A34A),
           bgColor: Color(0xFFDCFCE7),
           borderColor: Color(0xFF22C55E),
-          badgeLabel: 'Property Liked',
+          badgeLabel: 'Property Reserved',
           title: 'Property Reserved 🎉',
           subtitle:
-              'You liked the room! Complete your payment receipt upload to finalize.',
+              'You reserved the room! Complete your payment or meet the host to finalize.',
         );
       case 'rejected':
-        return const _StatusConfig(
+      case 'declined':
+        return _StatusConfig(
           icon: Icons.cancel_rounded,
-          color: Color(0xFFE11D48),
-          bgColor: Color(0xFFFFE4E6),
-          borderColor: Color(0xFFF43F5E),
+          color: const Color(0xFFE11D48),
+          bgColor: const Color(0xFFFFE4E6),
+          borderColor: const Color(0xFFF43F5E),
           badgeLabel: 'Declined',
-          title: 'Visit Declined',
-          subtitle:
-              'The owner was unable to accommodate your visit request at this time.',
+          title: isVisit ? 'Visit Declined' : 'Booking Declined',
+          subtitle: isVisit
+              ? 'The owner was unable to accommodate your visit request at this time.'
+              : 'The owner was unable to accommodate your booking request at this time.',
         );
       case 'cancelled':
-        return const _StatusConfig(
+      case 'canceled':
+        return _StatusConfig(
           icon: Icons.cancel_outlined,
-          color: Color(0xFF475569),
-          bgColor: Color(0xFFF1F5F9),
-          borderColor: Color(0xFF94A3B8),
+          color: const Color(0xFF475569),
+          bgColor: const Color(0xFFF1F5F9),
+          borderColor: const Color(0xFF94A3B8),
           badgeLabel: 'Cancelled',
-          title: 'Request Cancelled',
-          subtitle: 'This visit request was cancelled.',
+          title: isVisit ? 'Visit Cancelled' : 'Booking Cancelled',
+          subtitle: isVisit ? 'This visit request was cancelled.' : 'This booking request was cancelled.',
         );
       case 'paid':
         return const _StatusConfig(

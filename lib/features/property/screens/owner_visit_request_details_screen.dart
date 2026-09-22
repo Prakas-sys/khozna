@@ -138,7 +138,42 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
   Map<String, dynamic>? get _propertyData => _booking?['properties'] as Map<String, dynamic>?;
   Map<String, dynamic>? get _guestData => _booking?['guest'] as Map<String, dynamic>?;
 
-  String get _propertyTitle => _propertyData?['title']?.toString() ?? _booking?['property_title']?.toString() ?? 'Property Visit';
+  bool get _isVisit {
+    if (_booking == null) return true;
+    final vl = _booking!['visit_liked'];
+    if (vl == false) return false;
+    if (vl == true) return true;
+    final type = _booking!['type']?.toString().toLowerCase() ?? '';
+    if (type == 'booking_request') return false;
+    if (type == 'visit_request') return true;
+    final title = _booking!['title']?.toString().toLowerCase() ?? '';
+    if (title.contains('booking')) return false;
+    return true;
+  }
+
+  String get _propertyTitle {
+    final title = _propertyData?['title']?.toString() ?? _booking?['property_title']?.toString() ?? _booking?['title']?.toString() ?? '';
+    if (title.isNotEmpty && title != 'Property Visit' && title != 'Property Listing') return title;
+    return _isVisit ? 'Property Visit' : 'Property Listing';
+  }
+
+  DateTime get _checkOutDateTime {
+    final raw = _booking?['check_out']?.toString();
+    if (raw != null) {
+      final dt = DateTime.tryParse(raw);
+      if (dt != null) return dt;
+    }
+    return _visitDateTime.add(const Duration(days: 1));
+  }
+
+  double get _totalPrice {
+    final raw = _booking?['total_price'] ?? _booking?['total_amount'] ?? _booking?['price'];
+    if (raw != null) {
+      return double.tryParse(raw.toString()) ?? 0.0;
+    }
+    return 0.0;
+  }
+
   String get _propertyLocation => _propertyData?['area_name']?.toString() ?? _propertyData?['location']?.toString() ?? 'Kathmandu';
   String? get _propertyImage {
     final imgs = _propertyData?['images'];
@@ -482,7 +517,7 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
               ),
               const SizedBox(height: 18),
               Text(
-                'Decline Visit Request?',
+                _isVisit ? 'Decline Visit Request?' : 'Decline Booking Request?',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
@@ -491,7 +526,9 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
               ),
               const SizedBox(height: 4),
               Text(
-                'The guest will be notified that their visit request was declined.',
+                _isVisit
+                    ? 'The guest will be notified that their visit request was declined.'
+                    : 'The guest will be notified that their booking request was declined.',
                 style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
               ),
               const SizedBox(height: 16),
@@ -571,7 +608,7 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                         child: Text(
-                          'Decline Request',
+                          _isVisit ? 'Decline Request' : 'Decline Booking',
                           style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -671,7 +708,7 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
         scrolledUnderElevation: 0,
         centerTitle: true,
         title: Text(
-          'Visit Request',
+          _isVisit ? 'Visit Request' : 'Booking Request',
           style: GoogleFonts.plusJakartaSans(
             fontSize: 18,
             fontWeight: FontWeight.w800,
@@ -718,7 +755,7 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
   // ─────────────────────────────────────────────────────────────────────────
 
   Widget _buildStatusBanner() {
-    if (_currentStatus == 'visit_accepted') {
+    if (_currentStatus == 'visit_accepted' || _currentStatus == 'accepted') {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -742,7 +779,7 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Visit Request Accepted',
+                    _isVisit ? 'Visit Request Accepted' : 'Booking Request Accepted',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
@@ -751,7 +788,9 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'The guest has been notified about the confirmed visit.',
+                    _isVisit
+                        ? 'The guest has been notified about the confirmed visit.'
+                        : 'The guest has been notified about the accepted booking.',
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       color: const Color(0xFF047857),
@@ -810,7 +849,7 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
           ],
         ),
       );
-    } else if (_currentStatus == 'rejected') {
+    } else if (_currentStatus == 'rejected' || _currentStatus == 'declined') {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -834,7 +873,7 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Visit Request Declined',
+                    _isVisit ? 'Visit Request Declined' : 'Booking Request Declined',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
@@ -868,11 +907,14 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
       ),
       child: Row(
         children: [
-          const Icon(Icons.pending_actions_rounded, color: Color(0xFFEA580C), size: 18),
+          Icon(_isVisit ? Icons.pending_actions_rounded : Icons.calendar_month_rounded,
+              color: const Color(0xFFEA580C), size: 18),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'A guest has requested to visit your property',
+              _isVisit
+                  ? 'A guest has requested to visit your property'
+                  : 'A guest has requested to book your property',
               style: GoogleFonts.inter(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
@@ -1004,6 +1046,8 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
   Widget _buildRequestInfoCard() {
     final formattedDate = DateFormat('MMM dd, yyyy').format(_visitDateTime);
     final formattedTime = DateFormat('h:mm a').format(_visitDateTime);
+    final formattedCheckOut = DateFormat('MMM dd, yyyy').format(_checkOutDateTime);
+    final formattedPrice = _totalPrice > 0 ? 'NPR ${_totalPrice.toStringAsFixed(0)}' : 'Direct Pay';
 
     return Container(
       decoration: BoxDecoration(
@@ -1025,7 +1069,7 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
             child: Text(
-              'Request Information',
+              _isVisit ? 'Visit Information' : 'Booking Details',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
@@ -1036,86 +1080,190 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
 
           const Divider(height: 1, color: Color(0xFFF1F5F9)),
 
-          // High-priority grid summary: Date, Time, Visitors
+          // High-priority grid summary
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             color: const Color(0xFFF8FAFC),
-            child: Row(
-              children: [
-                // Date
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            child: _isVisit
+                ? Row(
+                    children: [
+                      // Date
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.calendar_today_rounded, size: 14, color: AppTheme.brandColor),
+                                const SizedBox(width: 6),
+                                Text('DATE', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              formattedDate,
+                              style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      Container(width: 1, height: 34, color: const Color(0xFFE2E8F0)),
+
+                      // Time
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.access_time_rounded, size: 14, color: AppTheme.brandColor),
+                                  const SizedBox(width: 6),
+                                  Text('TIME', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                formattedTime,
+                                style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      Container(width: 1, height: 34, color: const Color(0xFFE2E8F0)),
+
+                      // Visitors
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.groups_rounded, size: 15, color: AppTheme.brandColor),
+                                  const SizedBox(width: 6),
+                                  Text('VISITORS', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '$_visitorCount ${_visitorCount == 1 ? "person" : "people"}',
+                                style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.calendar_today_rounded, size: 14, color: AppTheme.brandColor),
-                          const SizedBox(width: 6),
-                          Text('DATE', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
+                          // Check-in
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.login_rounded, size: 14, color: AppTheme.brandColor),
+                                    const SizedBox(width: 6),
+                                    Text('CHECK-IN', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  formattedDate,
+                                  style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(width: 1, height: 34, color: const Color(0xFFE2E8F0)),
+                          // Check-out
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.logout_rounded, size: 14, color: AppTheme.brandColor),
+                                      const SizedBox(width: 6),
+                                      Text('CHECK-OUT', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    formattedCheckOut,
+                                    style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        formattedDate,
-                        style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
+                      const SizedBox(height: 14),
+                      const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          // Guests
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.groups_rounded, size: 15, color: AppTheme.brandColor),
+                                    const SizedBox(width: 6),
+                                    Text('GUESTS', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '$_visitorCount ${_visitorCount == 1 ? "guest" : "guests"}',
+                                  style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(width: 1, height: 34, color: const Color(0xFFE2E8F0)),
+                          // Total Price
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.payments_rounded, size: 14, color: AppTheme.brandColor),
+                                      const SizedBox(width: 6),
+                                      Text('TOTAL PRICE', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    formattedPrice,
+                                    style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF059669)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ),
-
-                Container(width: 1, height: 34, color: const Color(0xFFE2E8F0)),
-
-                // Time
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.access_time_rounded, size: 14, color: AppTheme.brandColor),
-                            const SizedBox(width: 6),
-                            Text('TIME', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          formattedTime,
-                          style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                Container(width: 1, height: 34, color: const Color(0xFFE2E8F0)),
-
-                // Visitors
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.groups_rounded, size: 15, color: AppTheme.brandColor),
-                            const SizedBox(width: 6),
-                            Text('VISITORS', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '$_visitorCount ${_visitorCount == 1 ? "person" : "people"}',
-                          style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ),
 
           const Divider(height: 1, color: Color(0xFFF1F5F9)),
@@ -1313,8 +1461,8 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
                       onPressed: _handleAccept,
                       icon: const Icon(Icons.check_circle_rounded, size: 18),
                       label: Text(
-                        'Accept',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700),
+                        _isVisit ? 'Accept Visit' : 'Accept Booking',
+                        style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700),
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF059669), // Emerald primary
@@ -1328,16 +1476,16 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
 
                 const SizedBox(width: 10),
 
-                // Secondary: Suggest New Time
+                // Secondary: Suggest New Time (or Message Guest for Booking)
                 Expanded(
                   flex: 4,
                   child: SizedBox(
                     height: 48,
                     child: OutlinedButton.icon(
-                      onPressed: _handleSuggestNewTime,
-                      icon: const Icon(Icons.edit_calendar_rounded, size: 17),
+                      onPressed: _isVisit ? _handleSuggestNewTime : _openChatWithGuest,
+                      icon: Icon(_isVisit ? Icons.edit_calendar_rounded : Icons.chat_bubble_outline_rounded, size: 17),
                       label: Text(
-                        'Suggest New Time',
+                        _isVisit ? 'Suggest New Time' : 'Message Guest',
                         style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w700),
                       ),
                       style: OutlinedButton.styleFrom(
@@ -1361,7 +1509,7 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
                 onPressed: _handleDecline,
                 icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFFDC2626)),
                 label: Text(
-                  'Decline Visit Request',
+                  _isVisit ? 'Decline Visit Request' : 'Decline Booking Request',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
