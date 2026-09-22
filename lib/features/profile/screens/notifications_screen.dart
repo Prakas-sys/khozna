@@ -1350,6 +1350,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             MaterialPageRoute(
               builder: (context) => OwnerVisitRequestDetailsScreen(
                 bookingId: bookingId,
+                initialBookingData: note,
               ),
             ),
           );

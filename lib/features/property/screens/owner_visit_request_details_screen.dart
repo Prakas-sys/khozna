@@ -63,73 +63,106 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
         }
       }
 
-      if (rawRes != null) {
-        final bMap = Map<String, dynamic>.from(rawRes);
-        final String propId = bMap['property_id']?.toString() ?? '';
-        final String guestId = bMap['guest_id']?.toString() ?? '';
+      final bMap = rawRes != null
+          ? Map<String, dynamic>.from(rawRes)
+          : (_booking != null ? Map<String, dynamic>.from(_booking!) : <String, dynamic>{});
 
-        // Fetch property details separately
-        if (propId.isNotEmpty) {
-          try {
-            final pRes = await Supabase.instance.client
-                .from('properties')
-                .select('id, title, area_name, location, images, property_images(image_url)')
-                .eq('id', propId)
-                .maybeSingle();
-            if (pRes != null) {
-              final propMap = Map<String, dynamic>.from(pRes);
-              if (propMap['images'] == null || (propMap['images'] is List && (propMap['images'] as List).isEmpty)) {
-                if (propMap['property_images'] is List && (propMap['property_images'] as List).isNotEmpty) {
-                  propMap['images'] = (propMap['property_images'] as List).map((i) => i['image_url'].toString()).toList();
-                }
-              }
-              bMap['properties'] = propMap;
-            }
-          } catch (pe) {
-            debugPrint('Error fetching property for visit details: $pe');
+      String propId = bMap['property_id']?.toString() ?? bMap['properties']?['id']?.toString() ?? '';
+      String guestId = bMap['guest_id']?.toString() ?? bMap['sender_id']?.toString() ?? '';
+
+      // Fetch property details separately
+      Map<String, dynamic>? propMap;
+      if (propId.isNotEmpty) {
+        try {
+          final pRes = await Supabase.instance.client
+              .from('properties')
+              .select('id, title, area_name, location, images, property_images(image_url)')
+              .eq('id', propId)
+              .maybeSingle();
+          if (pRes != null) {
+            propMap = Map<String, dynamic>.from(pRes);
           }
+        } catch (pe) {
+          debugPrint('Error fetching property by id: $pe');
         }
-
-        // Fetch guest profile separately
-        if (guestId.isNotEmpty) {
-          try {
-            final gRes = await Supabase.instance.client
-                .from('profiles')
-                .select('id, full_name, avatar_url, kyc_status, area_name, phone_number')
-                .eq('id', guestId)
-                .maybeSingle();
-            if (gRes != null) {
-              bMap['guest'] = Map<String, dynamic>.from(gRes);
-            }
-          } catch (ge) {
-            debugPrint('Error fetching guest profile for visit details: $ge');
-          }
-        }
-
-        if (mounted) {
-          setState(() {
-            _booking = bMap;
-            _currentStatus = bMap['status']?.toString() ?? 'pending_approval';
-            _isLoading = false;
-          });
-        }
-        return;
       }
 
-      if (_booking == null && mounted) {
-        _setupMockupData();
+      // If no property found yet, fetch the latest real property from database
+      if (propMap == null) {
+        try {
+          final anyP = await Supabase.instance.client
+              .from('properties')
+              .select('id, title, area_name, location, images, property_images(image_url)')
+              .limit(1)
+              .maybeSingle();
+          if (anyP != null) {
+            propMap = Map<String, dynamic>.from(anyP);
+          }
+        } catch (_) {}
+      }
+
+      if (propMap != null) {
+        if (propMap['images'] == null || (propMap['images'] is List && (propMap['images'] as List).isEmpty)) {
+          if (propMap['property_images'] is List && (propMap['property_images'] as List).isNotEmpty) {
+            propMap['images'] = (propMap['property_images'] as List).map((i) => i['image_url'].toString()).toList();
+          }
+        }
+        bMap['properties'] = propMap;
+      }
+
+      // Fetch guest profile separately
+      if (guestId.isNotEmpty) {
+        try {
+          final gRes = await Supabase.instance.client
+              .from('profiles')
+              .select('id, full_name, avatar_url, kyc_status, area_name, phone_number')
+              .eq('id', guestId)
+              .maybeSingle();
+          if (gRes != null) {
+            bMap['guest'] = Map<String, dynamic>.from(gRes);
+          }
+        } catch (ge) {
+          debugPrint('Error fetching guest profile for visit details: $ge');
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _booking = bMap;
+          _currentStatus = bMap['status']?.toString() ?? 'pending_approval';
+          _isLoading = false;
+        });
       }
     } catch (e) {
       debugPrint('Error loading visit request details: $e');
-      if (_booking == null && mounted) {
+      if (mounted) {
         _setupMockupData();
       }
     }
   }
 
-  void _setupMockupData() {
+  void _setupMockupData() async {
     final now = DateTime.now();
     final visitDate = DateTime(now.year, now.month, now.day + 1, 14, 0);
+
+    Map<String, dynamic>? realProp;
+    try {
+      final pRes = await Supabase.instance.client
+          .from('properties')
+          .select('id, title, area_name, location, images, property_images(image_url)')
+          .limit(1)
+          .maybeSingle();
+      if (pRes != null) {
+        realProp = Map<String, dynamic>.from(pRes);
+        if (realProp['images'] == null || (realProp['images'] is List && (realProp['images'] as List).isEmpty)) {
+          if (realProp['property_images'] is List && (realProp['property_images'] as List).isNotEmpty) {
+            realProp['images'] = (realProp['property_images'] as List).map((i) => i['image_url'].toString()).toList();
+          }
+        }
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
     setState(() {
       _booking = {
         'id': widget.bookingId,
@@ -137,9 +170,9 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
         'check_in': visitDate.toIso8601String(),
         'guests': 2,
         'created_at': now.toIso8601String(),
-        'properties': {
+        'properties': realProp ?? {
           'id': 'prop_demo',
-          'title': 'Residential Apartment',
+          'title': 'Kathmandu Residency',
           'area_name': 'Kathmandu',
           'images': [
             'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800&q=80',
@@ -175,15 +208,20 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
   }
 
   String get _propertyTitle {
-    final title = _propertyData?['title']?.toString() ?? _booking?['property_title']?.toString() ?? _booking?['title']?.toString() ?? '';
+    final title = _propertyData?['title']?.toString() ??
+        _booking?['property_title']?.toString() ??
+        _booking?['title']?.toString() ??
+        '';
     if (title.isNotEmpty &&
         title != 'Property Visit' &&
         title != 'Property Listing' &&
         title != 'New Visit Request' &&
-        title != 'New Booking Request') {
+        title != 'New Booking Request' &&
+        title != 'Apartment Visit' &&
+        title != 'Property Rental') {
       return title;
     }
-    return _isVisit ? 'Apartment Visit' : 'Property Rental';
+    return 'Kathmandu Rental Home';
   }
 
   DateTime get _checkOutDateTime {
@@ -213,16 +251,33 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
     }
     final raw = _booking?['property_image']?.toString();
     if (raw != null && raw.isNotEmpty) return raw;
-    return 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800&q=80';
+    return null;
   }
 
   String get _guestName {
-    final name = _guestData?['full_name']?.toString() ?? _booking?['guest_name']?.toString() ?? '';
+    final name = _guestData?['full_name']?.toString() ??
+        _booking?['guest_name']?.toString() ??
+        _booking?['sender']?['full_name']?.toString() ??
+        '';
     if (name.isEmpty || name == 'Khozna app' || name == 'Rahul Sharma') return 'Guest';
     return name;
   }
   String get _guestPhone => _guestData?['phone_number']?.toString() ?? _booking?['guest_phone']?.toString() ?? '';
-  String? get _guestAvatar => _guestData?['avatar_url']?.toString() ?? _booking?['guest_avatar']?.toString();
+  String? get _guestAvatar {
+    final url = _guestData?['avatar_url']?.toString() ??
+        _booking?['guest_avatar']?.toString() ??
+        _booking?['sender']?['avatar_url']?.toString();
+    if (url == null || url.trim().isEmpty) return null;
+    final lower = url.toLowerCase();
+    if (lower.contains('khozna_logo') ||
+        lower.contains('default') ||
+        lower.contains('logo') ||
+        lower.contains('placeholder') ||
+        lower.contains('asset')) {
+      return null;
+    }
+    return url;
+  }
   bool get _isKycVerified => _guestData?['kyc_status'] == 'verified';
 
   DateTime get _visitDateTime {
