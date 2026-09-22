@@ -11,6 +11,7 @@ import 'package:khozna/core/models/property_model.dart';
 import 'package:khozna/features/chat/screens/chat_screen.dart' as chat_page;
 import 'package:khozna/features/property/repositories/booking_repository.dart';
 import 'package:khozna/features/property/screens/payment_choice_screen.dart';
+import 'package:khozna/features/property/screens/owner_visit_request_details_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -117,6 +118,20 @@ class _BookingStatusScreenState extends State<BookingStatusScreen>
     _isOwnerView = (currentUserId != null &&
         currentUserId == _booking.ownerId &&
         currentUserId != _booking.guestId);
+
+    if (_isOwnerView && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => OwnerVisitRequestDetailsScreen(
+              bookingId: _booking.id,
+            ),
+          ),
+        );
+      });
+      return;
+    }
 
     String targetId;
     if (_isOwnerView) {

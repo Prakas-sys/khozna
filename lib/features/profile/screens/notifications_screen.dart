@@ -100,11 +100,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       final ownerRequests = results[2] as List<BookingModel>;
       final dismissedIds = results[3] as Set<String>;
 
+      final currentUserId = Supabase.instance.client.auth.currentUser?.id ?? '';
+
       List<Map<String, dynamic>> combined = data.map((item) {
         final copy = Map<String, dynamic>.from(item);
         final rawTitle = copy['title']?.toString() ?? '';
         final rawMsg = copy['message']?.toString() ?? '';
         final rawType = copy['type']?.toString() ?? '';
+        final userId = copy['user_id']?.toString() ?? '';
+        final senderId = copy['sender_id']?.toString() ?? '';
+
+        final isOwnerRecipient = (userId.isNotEmpty && userId == currentUserId) || (senderId.isNotEmpty && senderId != currentUserId);
 
         final isDeclined = rawType == 'payment_declined' ||
             ((rawTitle.contains('Declined') ||
@@ -130,7 +136,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 rawType == 'booking_approved' ||
                 rawTitle.contains('Visit') ||
                 rawMsg.contains('visit') ||
-                rawMsg.contains('book') ||
+                rawMsg.contains('requested to schedule a property visit') ||
                 rawTitle.contains('Khozna'));
 
         if (isDeclined) {
@@ -141,16 +147,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           copy['is_guest_notification'] = true;
         } else if (isPayment) {
           copy['type'] = 'payment_received';
-        } else if (isVisit && rawType.isEmpty) {
-          copy['type'] = 'booking_request';
+        } else if (isVisit) {
+          copy['type'] = 'visit_request';
+          if (isOwnerRecipient) {
+            copy['is_owner_notification'] = true;
+          }
+        }
+
+        if (isOwnerRecipient && (copy['type'] == 'booking_request' || copy['type'] == 'visit_request')) {
+          copy['is_owner_notification'] = true;
         }
 
         copy['title'] = _cleanTitle(rawTitle, type: copy['type']?.toString(), message: rawMsg);
         copy['message'] = _cleanMessage(rawMsg);
         return copy;
       }).toList();
-
-      final currentUserId = Supabase.instance.client.auth.currentUser?.id ?? '';
 
       // Remove redundant raw payment proof alerts
       combined.removeWhere((n) {
@@ -221,12 +232,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               'created_at': timeStr,
             });
           } else if (visit.status == 'pending_approval') {
+            final isVisitFlow = visit.visitLiked != false; // default to visit if ambiguous
             combined.add({
               'id': synthId,
               'booking_id': visit.id,
               'property_id': visit.propertyId,
-              'title': 'Booking Request Sent',
-              'message': 'Your booking request for "$propTitle" was sent to the host.',
+              'title': isVisitFlow ? 'Visit Request Sent' : 'Booking Request Sent',
+              'message': isVisitFlow
+                  ? 'Your visit request for "$propTitle" was sent. Awaiting host response.'
+                  : 'Your booking request for "$propTitle" was sent to the host.',
               'type': 'booking_alert',
               'is_guest_notification': true,
               'created_at': timeStr,
@@ -236,16 +250,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       }
 
       // 2. Synthesize Owner Requests — fetch real guest profiles in one batch
-      final pendingOwnerRequests = ownerRequests.where((req) =>
-        !combined.any((n) => n['id'] == 'synth_owner_${req.id}') &&
-        req.id.isNotEmpty &&
-        !dismissedIds.contains('synth_owner_${req.id}'),
-      ).toList();
-
-      // Batch-fetch real guest profiles for all pending requests
       Map<String, Map<String, dynamic>> guestProfiles = {};
-      if (pendingOwnerRequests.isNotEmpty) {
-        final guestIds = pendingOwnerRequests.map((r) => r.guestId).where((id) => id.isNotEmpty).toSet().toList();
+      if (ownerRequests.isNotEmpty) {
+        final guestIds = ownerRequests.map((r) => r.guestId).where((id) => id.isNotEmpty).toSet().toList();
         try {
           final profiles = await Supabase.instance.client
               .from('profiles')
@@ -259,7 +266,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         }
       }
 
-      for (final req in pendingOwnerRequests) {
+      for (final req in ownerRequests) {
         final bId = req.id;
         final synthId = 'synth_owner_$bId';
         final propTitle = req.propertyTitle ?? 'Your Property';
@@ -271,42 +278,57 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           guestProfile['full_name'] = 'Guest';
         }
 
-        if (status == 'pending_approval') {
-          combined.add({
-            'id': synthId,
-            'booking_id': bId,
-            'property_id': req.propertyId,
-            'title': 'Request to Book',
-            'message': 'Requested a booking for "$propTitle".',
-            'type': 'booking_request',
-            'is_owner_notification': true,
-            'sender': guestProfile,
-            'created_at': timeStr,
-          });
-        } else if (status == 'paid' || status == 'payment_submitted') {
-          combined.add({
-            'id': synthId,
-            'booking_id': bId,
-            'property_id': req.propertyId,
-            'title': 'Payment Received',
-            'message': 'Payment received for "$propTitle".',
-            'type': 'payment_received',
-            'is_owner_notification': true,
-            'sender': guestProfile,
-            'created_at': timeStr,
-          });
+        final existingIdx = combined.indexWhere((n) => n['booking_id']?.toString() == bId || n['id'] == synthId);
+        if (existingIdx != -1) {
+          // Merge rich details into the existing DB notification
+          final existing = combined[existingIdx];
+          existing['is_owner_notification'] = true;
+          existing['check_in'] = req.checkIn.toIso8601String();
+          existing['guests'] = req.guestCount;
+          existing['sender'] = guestProfile;
+          existing['status'] = status;
+          if (existing['property_title'] == null) existing['property_title'] = propTitle;
+        } else if (!dismissedIds.contains(synthId)) {
+          final isVisitReq = req.visitLiked == true || status == 'pending_approval';
+          if (status == 'pending_approval') {
+            combined.add({
+              'id': synthId,
+              'booking_id': bId,
+              'property_id': req.propertyId,
+              'title': isVisitReq ? 'New Visit Request' : 'New Booking Request',
+              'message': 'Requested a visit for "$propTitle".',
+              'type': isVisitReq ? 'visit_request' : 'booking_request',
+              'is_owner_notification': true,
+              'sender': guestProfile,
+              'check_in': req.checkIn.toIso8601String(),
+              'guests': req.guestCount,
+              'status': status,
+              'created_at': timeStr,
+            });
+          } else if (status == 'paid' || status == 'payment_submitted') {
+            combined.add({
+              'id': synthId,
+              'booking_id': bId,
+              'property_id': req.propertyId,
+              'title': 'Payment Received',
+              'message': 'Payment received for "$propTitle".',
+              'type': 'payment_received',
+              'is_owner_notification': true,
+              'sender': guestProfile,
+              'created_at': timeStr,
+            });
+          }
         }
       }
 
       // Filter out any dismissed notification IDs
       combined.removeWhere((n) => dismissedIds.contains(n['id']?.toString()));
 
-      // Deduplicate notifications by booking_id & type to prevent double entries
+      // Deduplicate notifications by booking_id to prevent double entries for owners/guests
       final Map<String, Map<String, dynamic>> uniqueMap = {};
       for (final n in combined) {
         final bId = n['booking_id']?.toString() ?? '';
-        final type = n['type']?.toString() ?? '';
-        final key = bId.isNotEmpty ? '${bId}_$type' : (n['id']?.toString() ?? UniqueKey().toString());
+        final key = bId.isNotEmpty ? bId : (n['id']?.toString() ?? UniqueKey().toString());
         if (!uniqueMap.containsKey(key)) {
           uniqueMap[key] = n;
         }
@@ -504,9 +526,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         // isGuestNote must NOT match synth_owner_ ids
                         final bool isGuestNote = (note['is_guest_notification'] == true || id.startsWith('synth_')) && !id.startsWith('synth_owner_');
 
-                        // 1. Owner Booking Request — with inline Accept/Reject
-                        if (type == 'booking_request' || id.startsWith('synth_owner_') ||
-                            (isOwnerNote && (titleStr.contains('Visit Request') || titleStr.contains('Property Visit')))) {
+                        // 1. Owner Visit/Booking Request — with inline Accept/Reject
+                        if (isOwnerNote || id.startsWith('synth_owner_') ||
+                            (isOwnerNote && (titleStr.contains('Visit Request') || titleStr.contains('Property Visit') || titleStr.contains('New Visit') || titleStr.contains('New Booking')))) {
                           return GestureDetector(
                             onLongPress: () => _confirmDelete(id, index),
                             child: Padding(
@@ -653,24 +675,38 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               if (bookingId.isNotEmpty) {
                                 final booking = await SupabaseService.getVisitById(bookingId);
                                 if (booking != null && mounted) {
-                                  if (booking.status == 'awaiting_payment') {
+                                  final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+                                  final bool isOwner = (currentUserId != null && booking.ownerId == currentUserId);
+
+                                  if (isOwner) {
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (context) => PaymentChoiceScreen(
-                                          booking: booking,
+                                        builder: (context) => OwnerVisitRequestDetailsScreen(
+                                          bookingId: booking.id,
                                         ),
                                       ),
                                     );
                                   } else {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) => BookingStatusScreen(
-                                          booking: booking,
+                                    if (booking.status == 'awaiting_payment') {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) => PaymentChoiceScreen(
+                                            booking: booking,
+                                          ),
                                         ),
-                                      ),
-                                    );
+                                      );
+                                    } else {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) => BookingStatusScreen(
+                                            booking: booking,
+                                          ),
+                                        ),
+                                      );
+                                    }
                                   }
                                   return;
                                 }
@@ -1225,12 +1261,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     return GestureDetector(
       onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => const OwnerBookingsScreen(),
-          ),
-        );
+        if (bookingId.isNotEmpty) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => OwnerVisitRequestDetailsScreen(
+                bookingId: bookingId,
+              ),
+            ),
+          );
+        } else {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const OwnerBookingsScreen(),
+            ),
+          );
+        }
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
