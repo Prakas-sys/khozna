@@ -17,6 +17,8 @@ class BookingModel {
   final DateTime createdAt;
   final DateTime updatedAt;
   final String? propertyTitle;
+  final String? propertyImageUrl;
+  final String? propertyLocation;
   final String? rejectionReason;
   final bool? visitConfirmed;
   final bool? visitLiked;
@@ -41,6 +43,8 @@ class BookingModel {
     required this.createdAt,
     required this.updatedAt,
     this.propertyTitle,
+    this.propertyImageUrl,
+    this.propertyLocation,
     this.rejectionReason,
     this.visitConfirmed,
     this.visitLiked,
@@ -120,6 +124,31 @@ class BookingModel {
 
   factory BookingModel.fromMap(Map<String, dynamic> map) {
     final rawStatus = map['status'] ?? map['booking_status'] ?? 'pending_approval';
+
+    // Parse image
+    String? imgUrl = map['property_image']?.toString();
+    if ((imgUrl == null || imgUrl.isEmpty) && map['properties'] != null) {
+      final propMap = map['properties'] as Map<String, dynamic>;
+      final imgs = propMap['images'];
+      if (imgs is List && imgs.isNotEmpty) {
+        imgUrl = imgs.first.toString();
+      } else if (propMap['property_images'] is List && (propMap['property_images'] as List).isNotEmpty) {
+        final firstImg = (propMap['property_images'] as List).first;
+        if (firstImg is Map && firstImg['image_url'] != null) {
+          imgUrl = firstImg['image_url'].toString();
+        } else if (firstImg != null) {
+          imgUrl = firstImg.toString();
+        }
+      }
+    }
+
+    // Parse location
+    String? loc = map['property_location']?.toString();
+    if ((loc == null || loc.isEmpty) && map['properties'] != null) {
+      final propMap = map['properties'] as Map<String, dynamic>;
+      loc = propMap['area_name']?.toString() ?? propMap['location']?.toString();
+    }
+
     return BookingModel(
       id: map['id']?.toString() ?? '',
       propertyId: map['property_id']?.toString() ?? '',
@@ -138,7 +167,9 @@ class BookingModel {
       guestCount: int.tryParse(map['guests']?.toString() ?? map['guest_count']?.toString() ?? '1') ?? 1,
       createdAt: DateTime.tryParse(map['created_at']?.toString() ?? '') ?? DateTime.now(),
       updatedAt: DateTime.tryParse(map['updated_at']?.toString() ?? '') ?? DateTime.now(),
-      propertyTitle: map['property_title'],
+      propertyTitle: map['property_title'] ?? (map['properties'] != null ? map['properties']['title']?.toString() : null),
+      propertyImageUrl: imgUrl,
+      propertyLocation: loc,
       rejectionReason: map['rejection_reason'],
       visitConfirmed: map['visit_confirmed'],
       visitLiked: map['visit_liked'],
@@ -182,6 +213,8 @@ class BookingModel {
     DateTime? createdAt,
     DateTime? updatedAt,
     String? propertyTitle,
+    String? propertyImageUrl,
+    String? propertyLocation,
     String? rejectionReason,
     bool? visitConfirmed,
     bool? visitLiked,
@@ -206,6 +239,8 @@ class BookingModel {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       propertyTitle: propertyTitle ?? this.propertyTitle,
+      propertyImageUrl: propertyImageUrl ?? this.propertyImageUrl,
+      propertyLocation: propertyLocation ?? this.propertyLocation,
       rejectionReason: rejectionReason ?? this.rejectionReason,
       visitConfirmed: visitConfirmed ?? this.visitConfirmed,
       visitLiked: visitLiked ?? this.visitLiked,

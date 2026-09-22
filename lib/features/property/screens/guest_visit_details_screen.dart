@@ -49,7 +49,7 @@ class _GuestVisitDetailsScreenState extends State<GuestVisitDetailsScreen> {
       final res = await Supabase.instance.client
           .from('bookings')
           .select(
-            '*, properties(*), owner:profiles!bookings_owner_id_fkey(id, full_name, avatar_url, phone_number, kyc_status, area_name)',
+            '*, properties(*, property_images(image_url)), owner:profiles!bookings_owner_id_fkey(id, full_name, avatar_url, phone_number, kyc_status, area_name)',
           )
           .eq('id', widget.bookingId)
           .maybeSingle();
@@ -60,54 +60,15 @@ class _GuestVisitDetailsScreenState extends State<GuestVisitDetailsScreen> {
           _currentStatus = _booking!['status']?.toString() ?? 'pending_approval';
           _isLoading = false;
         });
-      } else if (_booking == null && mounted) {
-        _setupMockupData();
+      } else if (mounted) {
+        setState(() => _isLoading = false);
       }
     } catch (e) {
       debugPrint('Error loading guest visit request details: $e');
-      if (_booking == null && mounted) {
-        _setupMockupData();
+      if (mounted) {
+        setState(() => _isLoading = false);
       }
     }
-  }
-
-  void _setupMockupData() {
-    final visitDate = DateTime(2026, 9, 20, 14, 0); // Sept 20, 2026 at 2:00 PM
-    setState(() {
-      _booking = {
-        'id': widget.bookingId,
-        'status': 'suggested_time',
-        'check_in': DateTime(2026, 9, 21, 11, 0).toIso8601String(), // Suggested time
-        'original_check_in': visitDate.toIso8601String(),
-        'guests': 2,
-        'message': 'Sept 21 at 11:00 AM works better for us.',
-        'rejection_reason': 'Sept 21 at 11:00 AM works better for us.',
-        'created_at': DateTime.now().toIso8601String(),
-        'properties': {
-          'id': 'prop_demo',
-          'title': 'Mountain View Villa',
-          'location': 'Kavrepalanchok, Kathmandu',
-          'area_name': 'Kavrepalanchok, Kathmandu',
-          'price': 25000,
-          'category': 'Villa',
-          'guests': 4,
-          'bedrooms': 3,
-          'bathrooms': 2,
-          'images': [
-            'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=800&q=80'
-          ],
-        },
-        'owner': {
-          'id': 'owner_demo',
-          'full_name': 'Prakas Owner',
-          'phone_number': '+977 9800000000',
-          'avatar_url': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
-          'kyc_status': 'verified',
-        },
-      };
-      _currentStatus = 'suggested_time';
-      _isLoading = false;
-    });
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -118,17 +79,33 @@ class _GuestVisitDetailsScreenState extends State<GuestVisitDetailsScreen> {
   Map<String, dynamic>? get _ownerData => _booking?['owner'] as Map<String, dynamic>?;
 
   String get _propertyTitle =>
-      _propertyData?['title']?.toString() ?? _booking?['property_title']?.toString() ?? 'Mountain View Villa';
+      _propertyData?['title']?.toString() ?? _booking?['property_title']?.toString() ?? 'Property Listing';
+
   String get _propertyLocation =>
       _propertyData?['location']?.toString() ??
       _propertyData?['area_name']?.toString() ??
-      'Kavrepalanchok, Kathmandu';
+      _booking?['property_location']?.toString() ??
+      'Kathmandu, Nepal';
 
   String? get _propertyImage {
     final imgs = _propertyData?['images'];
-    if (imgs is List && imgs.isNotEmpty) return imgs.first.toString();
-    return _booking?['property_image']?.toString() ??
-        'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=800&q=80';
+    if (imgs is List && imgs.isNotEmpty) {
+      final first = imgs.first?.toString();
+      if (first != null && first.isNotEmpty) return first;
+    }
+    final propImgs = _propertyData?['property_images'];
+    if (propImgs is List && propImgs.isNotEmpty) {
+      final first = propImgs.first;
+      if (first is Map && first['image_url'] != null) {
+        final url = first['image_url'].toString();
+        if (url.isNotEmpty) return url;
+      } else if (first != null && first.toString().isNotEmpty) {
+        return first.toString();
+      }
+    }
+    final raw = _booking?['property_image']?.toString() ?? _booking?['property_image_url']?.toString();
+    if (raw != null && raw.isNotEmpty) return raw;
+    return null;
   }
 
   String get _ownerName {

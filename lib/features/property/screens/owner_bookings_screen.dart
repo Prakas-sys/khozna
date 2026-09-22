@@ -546,12 +546,20 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
 
     // Extract property image
     String? propertyImg;
-    if (property != null && property['images'] != null) {
+    if (property != null) {
       final imgs = property['images'];
       if (imgs is List && imgs.isNotEmpty) {
         propertyImg = imgs.first.toString();
+      } else if (property['property_images'] is List && (property['property_images'] as List).isNotEmpty) {
+        final first = (property['property_images'] as List).first;
+        if (first is Map && first['image_url'] != null) {
+          propertyImg = first['image_url'].toString();
+        } else if (first != null) {
+          propertyImg = first.toString();
+        }
       }
     }
+    propertyImg ??= booking['property_image']?.toString() ?? booking['property_image_url']?.toString();
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),

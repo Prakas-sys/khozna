@@ -838,9 +838,11 @@ class _BookingStatusScreenState extends State<BookingStatusScreen>
         _booking.status == 'paid' ||
         _booking.status == 'confirmed';
 
-    final propImg = (widget.property?.images != null && widget.property!.images.isNotEmpty)
-        ? widget.property!.images.first
-        : (widget.property?.imageUrl ?? '');
+    final propImg = (_booking.propertyImageUrl != null && _booking.propertyImageUrl!.isNotEmpty)
+        ? _booking.propertyImageUrl!
+        : ((widget.property?.images != null && widget.property!.images.isNotEmpty)
+            ? widget.property!.images.first
+            : (widget.property?.imageUrl ?? ''));
 
     return Container(
       decoration: BoxDecoration(

@@ -785,7 +785,7 @@ class BookingRepository {
     try {
       final response = await _client
           .from('bookings')
-          .select('*, properties(title, price, price_month, price_night)')
+          .select('*, properties(title, price, price_month, price_night, area_name, location, images, property_images(image_url))')
           .eq('id', bookingId)
           .maybeSingle();
 
@@ -819,7 +819,7 @@ class BookingRepository {
     try {
       final response = await _client
           .from('bookings')
-          .select()
+          .select('*, properties(title, price, price_month, price_night, area_name, location, images, property_images(image_url))')
           .eq('guest_id', user.id)
           .order('created_at', ascending: false);
       return (response as List).map((e) => BookingModel.fromMap(e)).toList();
@@ -847,7 +847,7 @@ class BookingRepository {
       _client
           .from('bookings')
           .select(
-            '*, properties(title, area_name, images), guest:profiles!bookings_guest_id_fkey(full_name, avatar_url, phone_number, email), payments(id, proof_image_url, reference_id, payment_method, amount)',
+            '*, properties(title, area_name, location, images, property_images(image_url)), guest:profiles!bookings_guest_id_fkey(full_name, avatar_url, phone_number, email, kyc_status), payments(id, proof_image_url, reference_id, payment_method, amount)',
           )
           .eq('owner_id', user.id)
           .neq('status', 'cancelled')
@@ -868,7 +868,7 @@ class BookingRepository {
       final response = await _client
           .from('bookings')
           .select(
-            '*, properties(title, area_name, images), guest:profiles!bookings_guest_id_fkey(full_name, avatar_url, phone_number, email), payments(id, proof_image_url, reference_id, payment_method, amount)',
+            '*, properties(title, area_name, location, images, property_images(image_url)), guest:profiles!bookings_guest_id_fkey(full_name, avatar_url, phone_number, email, kyc_status), payments(id, proof_image_url, reference_id, payment_method, amount)',
           )
           .eq('owner_id', user.id)
           .neq('status', 'cancelled')
