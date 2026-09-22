@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:khozna/core/utils/app_notifiers.dart';
@@ -131,7 +132,7 @@ class BookingRepository {
     }
   }
 
-  /// 1. Create a formal booking request (Guest -> Owner)
+  /// 1. Create a formal booking or visit request (Guest -> Owner)
   static Future<String> createBookingRequest({
     required String propertyId,
     required String ownerId,
@@ -139,6 +140,7 @@ class BookingRepository {
     required DateTime checkOut,
     required double totalPrice,
     String? message,
+    bool isVisitRequest = false,
   }) async {
     final user = _client.auth.currentUser;
     if (user == null) throw Exception('User not logged in');
@@ -171,32 +173,41 @@ class BookingRepository {
             'check_out': checkOut.toIso8601String(),
             'total_price': totalPrice,
             'status': 'pending_approval',
+            'message': cleanMessage,
+            'visit_liked': isVisitRequest,
           })
           .select()
           .single();
 
       final bookingId = response['id'];
 
-      // Notify owner
+      // Notify owner asynchronously so return is fast
       final String name = user.userMetadata?['full_name'] ?? 'A user';
-      final String vTitle = 'New Visit Request';
-      final String vMessage = '$name requested to schedule a property visit. ${message ?? ""}';
+      final String nType = isVisitRequest ? 'visit_request' : 'booking_request';
+      final String nTitle = isVisitRequest ? 'New Visit Request' : 'New Booking Request';
+      final String nMessage = isVisitRequest
+          ? (cleanMessage.isNotEmpty ? '$name requested a visit: "$cleanMessage"' : '$name requested to schedule a property visit.')
+          : (cleanMessage.isNotEmpty ? '$name requested a booking: "$cleanMessage"' : '$name requested to book your property.');
 
-      await _client.from('notifications').insert({
-        'user_id': ownerId,
-        'sender_id': user.id,
-        'title': vTitle,
-        'message': vMessage,
-        'type': 'visit_request',
-        'property_id': propertyId,
-        'booking_id': bookingId,
-      });
-
-      PushNotificationService.sendPushToUserId(
-        recipientUserId: ownerId,
-        title: vTitle,
-        body: vMessage,
-        data: {'type': 'visit_request', 'booking_id': bookingId},
+      unawaited(
+        _client.from('notifications').insert({
+          'user_id': ownerId,
+          'sender_id': user.id,
+          'title': nTitle,
+          'message': nMessage,
+          'type': nType,
+          'property_id': propertyId,
+          'booking_id': bookingId,
+        }).then((_) {
+          PushNotificationService.sendPushToUserId(
+            recipientUserId: ownerId,
+            title: nTitle,
+            body: nMessage,
+            data: {'type': nType, 'booking_id': bookingId},
+          );
+        }).catchError((e) {
+          debugPrint('Error inserting notification: $e');
+        }),
       );
 
       return bookingId;

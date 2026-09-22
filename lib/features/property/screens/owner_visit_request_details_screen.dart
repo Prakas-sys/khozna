@@ -42,22 +42,60 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
 
   Future<void> _loadBookingDetails() async {
     try {
-      final res = await Supabase.instance.client
+      final rawRes = await Supabase.instance.client
           .from('bookings')
-          .select(
-            '*, properties(id, title, area_name, location, images), guest:profiles!bookings_guest_id_fkey(id, full_name, avatar_url, phone_number, kyc_status, area_name)',
-          )
+          .select('*')
           .eq('id', widget.bookingId)
           .maybeSingle();
 
-      if (res != null && mounted) {
-        setState(() {
-          _booking = Map<String, dynamic>.from(res);
-          _currentStatus = _booking!['status']?.toString() ?? 'pending_approval';
-          _isLoading = false;
-        });
-      } else if (_booking == null && mounted) {
-        // Fallback default mockup data with realistic Nepal info if DB fetch returns null
+      if (rawRes != null) {
+        final bMap = Map<String, dynamic>.from(rawRes);
+        final String propId = bMap['property_id']?.toString() ?? '';
+        final String guestId = bMap['guest_id']?.toString() ?? '';
+
+        // Fetch property details separately
+        if (propId.isNotEmpty) {
+          try {
+            final pRes = await Supabase.instance.client
+                .from('properties')
+                .select('id, title, area_name, location, images')
+                .eq('id', propId)
+                .maybeSingle();
+            if (pRes != null) {
+              bMap['properties'] = Map<String, dynamic>.from(pRes);
+            }
+          } catch (pe) {
+            debugPrint('Error fetching property for visit details: $pe');
+          }
+        }
+
+        // Fetch guest profile separately
+        if (guestId.isNotEmpty) {
+          try {
+            final gRes = await Supabase.instance.client
+                .from('profiles')
+                .select('id, full_name, avatar_url, kyc_status, area_name, phone_number')
+                .eq('id', guestId)
+                .maybeSingle();
+            if (gRes != null) {
+              bMap['guest'] = Map<String, dynamic>.from(gRes);
+            }
+          } catch (ge) {
+            debugPrint('Error fetching guest profile for visit details: $ge');
+          }
+        }
+
+        if (mounted) {
+          setState(() {
+            _booking = bMap;
+            _currentStatus = bMap['status']?.toString() ?? 'pending_approval';
+            _isLoading = false;
+          });
+        }
+        return;
+      }
+
+      if (_booking == null && mounted) {
         _setupMockupData();
       }
     } catch (e) {
@@ -70,26 +108,24 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
 
   void _setupMockupData() {
     final now = DateTime.now();
-    final visitDate = DateTime(2026, 9, 20, 14, 0); // Sept 20, 2026 at 2:00 PM
+    final visitDate = DateTime(now.year, now.month, now.day + 1, 14, 0);
     setState(() {
       _booking = {
         'id': widget.bookingId,
         'status': 'pending_approval',
         'check_in': visitDate.toIso8601String(),
         'guests': 2,
-        'message': 'We’d like to check the property before booking. Thank you!',
         'created_at': now.toIso8601String(),
         'properties': {
           'id': 'prop_demo',
-          'title': 'Mountain View Villa',
-          'area_name': 'Kavrepalanchok, Kathmandu',
-          'images': ['https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=800&q=80'],
+          'title': 'Property Visit',
+          'area_name': 'Kathmandu',
+          'images': [],
         },
         'guest': {
-          'id': 'guest_rahul',
-          'full_name': 'Rahul Sharma',
-          'phone_number': '+977 98XXXXXXXX',
-          'avatar_url': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
+          'id': 'guest_demo',
+          'full_name': 'Guest',
+          'avatar_url': null,
           'kyc_status': 'verified',
         },
       };
@@ -102,28 +138,34 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
   Map<String, dynamic>? get _propertyData => _booking?['properties'] as Map<String, dynamic>?;
   Map<String, dynamic>? get _guestData => _booking?['guest'] as Map<String, dynamic>?;
 
-  String get _propertyTitle => _propertyData?['title']?.toString() ?? _booking?['property_title']?.toString() ?? 'Mountain View Villa';
-  String get _propertyLocation => _propertyData?['area_name']?.toString() ?? _propertyData?['location']?.toString() ?? 'Kavrepalanchok, Kathmandu';
+  String get _propertyTitle => _propertyData?['title']?.toString() ?? _booking?['property_title']?.toString() ?? 'Property Visit';
+  String get _propertyLocation => _propertyData?['area_name']?.toString() ?? _propertyData?['location']?.toString() ?? 'Kathmandu';
   String? get _propertyImage {
     final imgs = _propertyData?['images'];
-    if (imgs is List && imgs.isNotEmpty) return imgs.first.toString();
-    return _booking?['property_image']?.toString();
+    if (imgs is List && imgs.isNotEmpty) {
+      final first = imgs.first?.toString() ?? '';
+      if (first.isNotEmpty) return first;
+    }
+    final raw = _booking?['property_image']?.toString();
+    if (raw != null && raw.isNotEmpty) return raw;
+    return null;
   }
 
   String get _guestName {
-    final name = _guestData?['full_name']?.toString() ?? _booking?['guest_name']?.toString() ?? 'Rahul Sharma';
-    return (name == 'Khozna app' || name.trim().isEmpty) ? 'Rahul Sharma' : name;
+    final name = _guestData?['full_name']?.toString() ?? _booking?['guest_name']?.toString() ?? '';
+    if (name.isEmpty || name == 'Khozna app' || name == 'Rahul Sharma') return 'Guest';
+    return name;
   }
-  String get _guestPhone => _guestData?['phone_number']?.toString() ?? _booking?['guest_phone']?.toString() ?? '+977 98XXXXXXXX';
+  String get _guestPhone => _guestData?['phone_number']?.toString() ?? _booking?['guest_phone']?.toString() ?? '';
   String? get _guestAvatar => _guestData?['avatar_url']?.toString() ?? _booking?['guest_avatar']?.toString();
   bool get _isKycVerified => _guestData?['kyc_status'] == 'verified';
 
   DateTime get _visitDateTime {
     final raw = _booking?['check_in']?.toString();
     if (raw != null) {
-      return DateTime.tryParse(raw) ?? DateTime(2026, 9, 20, 14, 0);
+      return DateTime.tryParse(raw) ?? DateTime.now().add(const Duration(days: 1));
     }
-    return DateTime(2026, 9, 20, 14, 0);
+    return DateTime.now().add(const Duration(days: 1));
   }
 
   int get _visitorCount {
@@ -132,10 +174,17 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
     return 2;
   }
 
+  bool get _hasGuestMessage {
+    final msg = _booking?['message']?.toString() ?? _booking?['rejection_reason']?.toString();
+    if (msg == null || msg.trim().isEmpty) return false;
+    final clean = msg.trim().toLowerCase();
+    if (clean.contains('requested to schedule a property visit') || clean == 'null') return false;
+    return true;
+  }
+
   String get _guestMessage {
     final msg = _booking?['message']?.toString() ?? _booking?['rejection_reason']?.toString();
-    if (msg != null && msg.trim().isNotEmpty) return msg;
-    return 'We’d like to check the property before booking. Thank you!';
+    return msg?.trim() ?? '';
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -1100,24 +1149,16 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
                               Text(
                                 _guestName,
                                 style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
                                   color: const Color(0xFF0F172A),
                                 ),
                               ),
                               if (_isKycVerified) ...[
-                                const SizedBox(width: 4),
-                                const Icon(Icons.verified_rounded, color: Color(0xFF00A3E1), size: 14),
+                                const SizedBox(width: 5),
+                                const Icon(Icons.verified_rounded, color: Color(0xFF00A3E1), size: 16),
                               ],
                             ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _guestPhone,
-                            style: GoogleFonts.inter(
-                              fontSize: 12.5,
-                              color: const Color(0xFF64748B),
-                            ),
                           ),
                         ],
                       ),
@@ -1125,42 +1166,44 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
                   ],
                 ),
 
-                const SizedBox(height: 16),
+                if (_hasGuestMessage) ...[
+                  const SizedBox(height: 16),
 
-                // Message from guest
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Message from guest:',
-                        style: GoogleFonts.inter(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF64748B),
+                  // Message from guest
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Message from guest:',
+                          style: GoogleFonts.inter(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF64748B),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '“$_guestMessage”',
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: const Color(0xFF1E293B),
-                          fontStyle: FontStyle.italic,
-                          height: 1.4,
+                        const SizedBox(height: 4),
+                        Text(
+                          '“$_guestMessage”',
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: const Color(0xFF1E293B),
+                            fontStyle: FontStyle.italic,
+                            height: 1.4,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

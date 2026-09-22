@@ -740,6 +740,7 @@ class _VisitRequestScreenState extends State<VisitRequestScreen>
         checkOut: fullVisitDate.add(const Duration(days: 30)),
         totalPrice: finalPrice,
         message: 'Visit date: ${DateFormat('yyyy-MM-dd HH:mm').format(fullVisitDate)}, Visitors: $_visitingCount',
+        isVisitRequest: true,
       );
 
       if (mounted) {
