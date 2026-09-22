@@ -42,11 +42,26 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
 
   Future<void> _loadBookingDetails() async {
     try {
-      final rawRes = await Supabase.instance.client
+      final String cleanBookingId = widget.bookingId
+          .replaceAll('synth_owner_', '')
+          .replaceAll('synth_', '');
+
+      var rawRes = await Supabase.instance.client
           .from('bookings')
           .select('*')
-          .eq('id', widget.bookingId)
+          .eq('id', cleanBookingId)
           .maybeSingle();
+
+      // If not found by ID, try searching cached owner bookings
+      if (rawRes == null) {
+        final cached = BookingRepository.cachedOwnerBookings;
+        for (final item in cached) {
+          if (item['id']?.toString() == cleanBookingId || item['id']?.toString() == widget.bookingId) {
+            rawRes = Map<String, dynamic>.from(item);
+            break;
+          }
+        }
+      }
 
       if (rawRes != null) {
         final bMap = Map<String, dynamic>.from(rawRes);
@@ -58,11 +73,17 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
           try {
             final pRes = await Supabase.instance.client
                 .from('properties')
-                .select('id, title, area_name, location, images')
+                .select('id, title, area_name, location, images, property_images(image_url)')
                 .eq('id', propId)
                 .maybeSingle();
             if (pRes != null) {
-              bMap['properties'] = Map<String, dynamic>.from(pRes);
+              final propMap = Map<String, dynamic>.from(pRes);
+              if (propMap['images'] == null || (propMap['images'] is List && (propMap['images'] as List).isEmpty)) {
+                if (propMap['property_images'] is List && (propMap['property_images'] as List).isNotEmpty) {
+                  propMap['images'] = (propMap['property_images'] as List).map((i) => i['image_url'].toString()).toList();
+                }
+              }
+              bMap['properties'] = propMap;
             }
           } catch (pe) {
             debugPrint('Error fetching property for visit details: $pe');
@@ -118,9 +139,11 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
         'created_at': now.toIso8601String(),
         'properties': {
           'id': 'prop_demo',
-          'title': 'Property Visit',
+          'title': 'Residential Apartment',
           'area_name': 'Kathmandu',
-          'images': [],
+          'images': [
+            'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800&q=80',
+          ],
         },
         'guest': {
           'id': 'guest_demo',
@@ -153,8 +176,14 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
 
   String get _propertyTitle {
     final title = _propertyData?['title']?.toString() ?? _booking?['property_title']?.toString() ?? _booking?['title']?.toString() ?? '';
-    if (title.isNotEmpty && title != 'Property Visit' && title != 'Property Listing') return title;
-    return _isVisit ? 'Property Visit' : 'Property Listing';
+    if (title.isNotEmpty &&
+        title != 'Property Visit' &&
+        title != 'Property Listing' &&
+        title != 'New Visit Request' &&
+        title != 'New Booking Request') {
+      return title;
+    }
+    return _isVisit ? 'Apartment Visit' : 'Property Rental';
   }
 
   DateTime get _checkOutDateTime {
@@ -175,6 +204,7 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
   }
 
   String get _propertyLocation => _propertyData?['area_name']?.toString() ?? _propertyData?['location']?.toString() ?? 'Kathmandu';
+
   String? get _propertyImage {
     final imgs = _propertyData?['images'];
     if (imgs is List && imgs.isNotEmpty) {
@@ -183,7 +213,7 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
     }
     final raw = _booking?['property_image']?.toString();
     if (raw != null && raw.isNotEmpty) return raw;
-    return null;
+    return 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800&q=80';
   }
 
   String get _guestName {
@@ -932,6 +962,7 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
   // ─────────────────────────────────────────────────────────────────────────
 
   Widget _buildPropertyCard() {
+    final imgUrl = _propertyImage ?? 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800&q=80';
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -940,9 +971,9 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
         border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -950,63 +981,39 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
-            child: _propertyImage != null && _propertyImage!.isNotEmpty
-                ? KhoznaImage(
-                    imageUrl: _propertyImage!,
-                    width: 72,
-                    height: 72,
-                    fit: BoxFit.cover,
-                  )
-                : Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0F172A),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFF334155), width: 1),
-                    ),
-                    child: Stack(
-                      children: [
-                        Center(
-                          child: Padding(
-                            padding: const EdgeInsets.only(right: 6, bottom: 6),
-                            child: Icon(
-                              Icons.calendar_month_rounded,
-                              color: Colors.white.withValues(alpha: 0.9),
-                              size: 32,
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 5,
-                          right: 5,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEA580C),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: const Color(0xFF0F172A), width: 1.5),
-                            ),
-                            child: const Icon(
-                              Icons.key_rounded,
-                              color: Colors.white,
-                              size: 16,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+            child: KhoznaImage(
+              imageUrl: imgUrl,
+              width: 80,
+              height: 80,
+              fit: BoxFit.cover,
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: _isVisit ? const Color(0xFFFFF7ED) : const Color(0xFFF0FDF4),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    _isVisit ? 'PROPERTY VISIT' : 'BOOKING REQUEST',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      color: _isVisit ? const Color(0xFFEA580C) : const Color(0xFF16A34A),
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 5),
                 Text(
                   _propertyTitle,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 16,
+                    fontSize: 15.5,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF0F172A),
                   ),
@@ -1016,13 +1023,14 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(Icons.location_on_rounded, size: 13, color: AppTheme.brandColor),
+                    const Icon(Icons.location_on_rounded, size: 14, color: AppTheme.brandColor),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         _propertyLocation,
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
                           color: const Color(0xFF64748B),
                         ),
                         maxLines: 1,
@@ -1277,16 +1285,7 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
                 // Guest Profile Row
                 Row(
                   children: [
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundColor: const Color(0xFFF1F5F9),
-                      backgroundImage: _guestAvatar != null && _guestAvatar!.isNotEmpty
-                          ? NetworkImage(_guestAvatar!)
-                          : null,
-                      child: _guestAvatar == null || _guestAvatar!.isEmpty
-                          ? const Icon(Icons.person_rounded, size: 22, color: Color(0xFF64748B))
-                          : null,
-                    ),
+                    _buildGuestAvatar(_guestName, _guestAvatar),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -1356,6 +1355,38 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildGuestAvatar(String name, String? avatarUrl) {
+    if (avatarUrl != null && avatarUrl.isNotEmpty) {
+      return CircleAvatar(
+        radius: 22,
+        backgroundColor: const Color(0xFFF1F5F9),
+        backgroundImage: NetworkImage(avatarUrl),
+      );
+    }
+    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'G';
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          colors: [Color(0xFF0F172A), Color(0xFF334155)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        initial,
+        style: GoogleFonts.plusJakartaSans(
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          color: Colors.white,
+        ),
       ),
     );
   }
