@@ -173,7 +173,6 @@ class BookingRepository {
             'check_out': checkOut.toIso8601String(),
             'total_price': totalPrice,
             'status': 'pending_approval',
-            'message': cleanMessage,
             'visit_liked': isVisitRequest,
           })
           .select()
