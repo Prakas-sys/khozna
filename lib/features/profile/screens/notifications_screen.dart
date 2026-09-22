@@ -129,15 +129,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             rawTitle.contains('Payment Submitted') ||
             rawTitle.contains('भुक्तानी प्राप्त');
 
-        final isVisit = !isPayment &&
+        final isBookingReq = !isPayment &&
             (rawType == 'booking_request' ||
-                rawType == 'visit_request' ||
+                (rawTitle.contains('Booking') && !rawTitle.contains('Visit')) ||
+                rawMsg.contains('requested to book'));
+
+        final isVisitReq = !isPayment && !isBookingReq &&
+            (rawType == 'visit_request' ||
                 rawType == 'visit_accepted' ||
-                rawType == 'booking_approved' ||
                 rawTitle.contains('Visit') ||
                 rawMsg.contains('visit') ||
-                rawMsg.contains('requested to schedule a property visit') ||
-                rawTitle.contains('Khozna'));
+                rawMsg.contains('requested to schedule a property visit'));
 
         if (isDeclined) {
           copy['type'] = 'payment_declined';
@@ -147,11 +149,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           copy['is_guest_notification'] = true;
         } else if (isPayment) {
           copy['type'] = 'payment_received';
-        } else if (isVisit) {
+        } else if (isBookingReq) {
+          copy['type'] = 'booking_request';
+          if (isOwnerRecipient) copy['is_owner_notification'] = true;
+        } else if (isVisitReq) {
           copy['type'] = 'visit_request';
-          if (isOwnerRecipient) {
-            copy['is_owner_notification'] = true;
-          }
+          if (isOwnerRecipient) copy['is_owner_notification'] = true;
         }
 
         if (isOwnerRecipient && (copy['type'] == 'booking_request' || copy['type'] == 'visit_request')) {
@@ -232,7 +235,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               'created_at': timeStr,
             });
           } else if (visit.status == 'pending_approval') {
-            final isVisitFlow = visit.visitLiked != false; // default to visit if ambiguous
+            final isVisitFlow = visit.visitLiked == true;
             combined.add({
               'id': synthId,
               'booking_id': visit.id,
@@ -241,7 +244,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               'message': isVisitFlow
                   ? 'Your visit request for "$propTitle" was sent. Awaiting host response.'
                   : 'Your booking request for "$propTitle" was sent to the host.',
-              'type': 'booking_alert',
+              'type': isVisitFlow ? 'visit_request' : 'booking_request',
               'is_guest_notification': true,
               'created_at': timeStr,
             });
@@ -289,14 +292,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           existing['status'] = status;
           if (existing['property_title'] == null) existing['property_title'] = propTitle;
         } else if (!dismissedIds.contains(synthId)) {
-          final isVisitReq = req.visitLiked == true || status == 'pending_approval';
+          final isVisitReq = req.visitLiked == true;
           if (status == 'pending_approval') {
             combined.add({
               'id': synthId,
               'booking_id': bId,
               'property_id': req.propertyId,
               'title': isVisitReq ? 'New Visit Request' : 'New Booking Request',
-              'message': 'Requested a visit for "$propTitle".',
+              'message': isVisitReq ? 'Requested a visit for "$propTitle".' : 'Requested to book "$propTitle".',
               'type': isVisitReq ? 'visit_request' : 'booking_request',
               'is_owner_notification': true,
               'sender': guestProfile,
@@ -324,16 +327,48 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       // Filter out any dismissed notification IDs
       combined.removeWhere((n) => dismissedIds.contains(n['id']?.toString()));
 
-      // Deduplicate notifications by booking_id to prevent double entries for owners/guests
-      final Map<String, Map<String, dynamic>> uniqueMap = {};
+      // Deduplicate notifications by booking_id or property_id + request_type to eliminate double cards
+      final List<Map<String, dynamic>> deduplicated = [];
       for (final n in combined) {
         final bId = n['booking_id']?.toString() ?? '';
-        final key = bId.isNotEmpty ? bId : (n['id']?.toString() ?? UniqueKey().toString());
-        if (!uniqueMap.containsKey(key)) {
-          uniqueMap[key] = n;
+        final propId = n['property_id']?.toString() ?? '';
+        final nType = n['type']?.toString() ?? '';
+        final createdAtStr = n['created_at']?.toString() ?? '';
+        final nTime = DateTime.tryParse(createdAtStr) ?? DateTime.now();
+
+        int existingIndex = -1;
+        if (bId.isNotEmpty) {
+          existingIndex = deduplicated.indexWhere((d) => d['booking_id']?.toString() == bId);
+        }
+
+        if (existingIndex == -1 && propId.isNotEmpty && (nType == 'booking_request' || nType == 'visit_request')) {
+          existingIndex = deduplicated.indexWhere((d) {
+            final dPropId = d['property_id']?.toString() ?? '';
+            final dType = d['type']?.toString() ?? '';
+            if (dPropId == propId && (dType == 'booking_request' || dType == 'visit_request')) {
+              final dTime = DateTime.tryParse(d['created_at']?.toString() ?? '') ?? DateTime.now();
+              return dTime.difference(nTime).abs().inMinutes < 10;
+            }
+            return false;
+          });
+        }
+
+        if (existingIndex != -1) {
+          // Merge rich details into single entry
+          final existing = deduplicated[existingIndex];
+          if (bId.isNotEmpty && (existing['booking_id'] == null || existing['booking_id'].toString().isEmpty)) {
+            existing['booking_id'] = bId;
+          }
+          if (n['sender'] != null && existing['sender'] == null) existing['sender'] = n['sender'];
+          if (n['check_in'] != null && existing['check_in'] == null) existing['check_in'] = n['check_in'];
+          if (n['guests'] != null && existing['guests'] == null) existing['guests'] = n['guests'];
+          if (n['is_owner_notification'] == true) existing['is_owner_notification'] = true;
+          if (n['property_title'] != null && existing['property_title'] == null) existing['property_title'] = n['property_title'];
+        } else {
+          deduplicated.add(n);
         }
       }
-      combined = uniqueMap.values.toList();
+      combined = deduplicated;
 
       // Sort by timestamp descending
       combined.sort((a, b) {
@@ -3368,17 +3403,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final msg = (message ?? '').toLowerCase();
     final t = (type ?? '').toLowerCase();
 
-    if (t == 'payment_received' || t == 'payment' || msg.contains('payment') || input.toLowerCase().contains('payment')) {
-      return 'Payment Received';
+    if (t == 'booking_request' || (input.toLowerCase().contains('booking') && !input.toLowerCase().contains('visit'))) {
+      return 'New Booking Request';
     }
     if (t == 'visit_request' || msg.contains('visit') || input.toLowerCase().contains('visit')) {
       return 'New Visit Request';
     }
-    if (t == 'booking_request' || msg.contains('book') || input.toLowerCase().contains('booking')) {
-      return 'New Booking Request';
+    if (t == 'payment_received' || t == 'payment' || msg.contains('payment') || input.toLowerCase().contains('payment')) {
+      return 'Payment Received';
     }
     if (input.trim() == 'Khozna app' || input.trim() == 'Khozna App' || input.isEmpty) {
-      return 'New Visit Request';
+      return t == 'booking_request' ? 'New Booking Request' : 'New Visit Request';
     }
 
     String cleaned = input
@@ -3391,11 +3426,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         .replaceAll('Booking Request Sent', 'New Booking Request')
         .replaceAll('Visit Approved!', 'Visit Request Accepted')
         .replaceAll('Booking Confirmed!', 'Booking Confirmed')
-        .replaceAll('Khozna app', 'New Visit Request')
         .replaceAll(RegExp(r'[\u0900-\u097F]+'), '')
         .trim();
 
-    return cleaned.isEmpty ? 'New Visit Request' : cleaned;
+    return cleaned.isEmpty
+        ? (t == 'booking_request' ? 'New Booking Request' : 'New Visit Request')
+        : cleaned;
   }
 
   String _cleanMessage(String input) {
