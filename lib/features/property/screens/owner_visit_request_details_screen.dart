@@ -1074,10 +1074,42 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
     final formattedTimeEnd = DateFormat('h:mm a').format(_visitDateTime.add(const Duration(hours: 1)));
     final timeStr = '$formattedDate  •  $formattedTimeStart – $formattedTimeEnd';
     final visitorText = '$_visitorCount ${_visitorCount == 1 ? "person" : "people"}';
+    final formattedCheckOut = DateFormat('MMM d, yyyy').format(_checkOutDateTime);
+    final formattedPrice = _totalPrice > 0 ? 'NPR ${_totalPrice.toStringAsFixed(0)}' : 'Direct Pay';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Property Title & Location
+        Text(
+          _propertyTitle,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: const Color(0xFF0F172A),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            const Icon(Icons.location_on_rounded, size: 15, color: AppTheme.brandColor),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                _propertyLocation,
+                style: GoogleFonts.inter(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFF64748B),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+
         Row(
           children: [
             const Icon(
@@ -1101,9 +1133,23 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
         // Date & Time Row
         _buildDetailRow(
           icon: Icons.access_time_rounded,
-          label: 'Date & Time',
-          value: timeStr,
+          label: _isVisit ? 'Date & Time' : 'Check-in Date',
+          value: _isVisit ? timeStr : formattedDate,
         ),
+        if (!_isVisit) ...[
+          const SizedBox(height: 16),
+          _buildDetailRow(
+            icon: Icons.logout_rounded,
+            label: 'Check-out Date',
+            value: formattedCheckOut,
+          ),
+          const SizedBox(height: 16),
+          _buildDetailRow(
+            icon: Icons.payments_outlined,
+            label: 'Total Price',
+            value: formattedPrice,
+          ),
+        ],
         const SizedBox(height: 16),
 
         // Guests Row
