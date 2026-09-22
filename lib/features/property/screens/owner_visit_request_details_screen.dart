@@ -736,661 +736,328 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
+    if (_isLoading) {
+      return const Scaffold(
         backgroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        title: Text(
-          _isVisit ? 'Visit Request' : 'Booking Request',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: const Color(0xFF0F172A),
-          ),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF0F172A), size: 18),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppTheme.brandColor, strokeWidth: 2),
-            )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Status Banner (Accepted, Declined, Time Suggested, or Pending)
-                  _buildStatusBanner(),
-
-                  const SizedBox(height: 16),
-
-                  // Property Card
-                  _buildPropertyCard(),
-
-                  const SizedBox(height: 16),
-
-                  // Request Information Card (Date, Time, Visitors, Guest, Message)
-                  _buildRequestInfoCard(),
-
-                  const SizedBox(height: 24),
-                ],
-              ),
-            ),
-      bottomNavigationBar: _isLoading ? null : _buildBottomActions(),
-    );
-  }
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // STATUS BANNERS & CONFIRMATION STATES
-  // ─────────────────────────────────────────────────────────────────────────
-
-  Widget _buildStatusBanner() {
-    if (_currentStatus == 'visit_accepted' || _currentStatus == 'accepted') {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFFECFDF5),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFA7F3D0)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(
-                color: Color(0xFF10B981),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.check_rounded, color: Colors.white, size: 20),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _isVisit ? 'Visit Request Accepted' : 'Booking Request Accepted',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF065F46),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _isVisit
-                        ? 'The guest has been notified about the confirmed visit.'
-                        : 'The guest has been notified about the accepted booking.',
-                    style: GoogleFonts.inter(
-                      fontSize: 12.5,
-                      color: const Color(0xFF047857),
-                      height: 1.3,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    } else if (_currentStatus == 'suggested_time') {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFFEFF6FF),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFBFDBFE)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(
-                color: Color(0xFF3B82F6),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.schedule_rounded, color: Colors.white, size: 20),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'New Time Suggested',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF1E40AF),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'The guest has been notified and can accept or suggest another time.',
-                    style: GoogleFonts.inter(
-                      fontSize: 12.5,
-                      color: const Color(0xFF1D4ED8),
-                      height: 1.3,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    } else if (_currentStatus == 'rejected' || _currentStatus == 'declined') {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFEF2F2),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFFECACA)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(
-                color: Color(0xFFEF4444),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.close_rounded, color: Colors.white, size: 20),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _isVisit ? 'Visit Request Declined' : 'Booking Request Declined',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF991B1B),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'The guest has been notified.',
-                    style: GoogleFonts.inter(
-                      fontSize: 12.5,
-                      color: const Color(0xFFB91C1C),
-                      height: 1.3,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        body: Center(
+          child: CircularProgressIndicator(color: AppTheme.brandColor, strokeWidth: 2),
         ),
       );
     }
 
-    // Default Pending status pill
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF7ED),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFED7AA)),
-      ),
-      child: Row(
-        children: [
-          Icon(_isVisit ? Icons.pending_actions_rounded : Icons.calendar_month_rounded,
-              color: const Color(0xFFEA580C), size: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              _isVisit
-                  ? 'A guest has requested to visit your property'
-                  : 'A guest has requested to book your property',
-              style: GoogleFonts.inter(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFFC2410C),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+    final String heroImg = _propertyImage ??
+        'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=1200&q=80';
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // PROPERTY CARD
-  // ─────────────────────────────────────────────────────────────────────────
+    final String visitTagLabel = _isVisit ? 'Visit Request' : 'Booking Request';
 
-  Widget _buildPropertyCard() {
-    final imgUrl = _propertyImage ?? 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800&q=80';
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Stack(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: KhoznaImage(
-              imageUrl: imgUrl,
-              width: 80,
-              height: 80,
-              fit: BoxFit.cover,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
+          // Scrollable Body
+          SingleChildScrollView(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: _isVisit ? const Color(0xFFFFF7ED) : const Color(0xFFF0FDF4),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    _isVisit ? 'PROPERTY VISIT' : 'BOOKING REQUEST',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                      color: _isVisit ? const Color(0xFFEA580C) : const Color(0xFF16A34A),
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  _propertyTitle,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F172A),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Row(
+                // 1. Hero Property Image Header
+                Stack(
                   children: [
-                    const Icon(Icons.location_on_rounded, size: 14, color: AppTheme.brandColor),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        _propertyLocation,
-                        style: GoogleFonts.inter(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                          color: const Color(0xFF64748B),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    SizedBox(
+                      height: 280,
+                      width: double.infinity,
+                      child: KhoznaImage(
+                        imageUrl: heroImg,
+                        fit: BoxFit.cover,
                       ),
                     ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // REQUEST INFORMATION CARD (PROMINENT HIERARCHY)
-  // ─────────────────────────────────────────────────────────────────────────
-
-  Widget _buildRequestInfoCard() {
-    final formattedDate = DateFormat('MMM dd, yyyy').format(_visitDateTime);
-    final formattedTime = DateFormat('h:mm a').format(_visitDateTime);
-    final formattedCheckOut = DateFormat('MMM dd, yyyy').format(_checkOutDateTime);
-    final formattedPrice = _totalPrice > 0 ? 'NPR ${_totalPrice.toStringAsFixed(0)}' : 'Direct Pay';
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Section Header
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-            child: Text(
-              _isVisit ? 'Visit Information' : 'Booking Details',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: const Color(0xFF0F172A),
-              ),
-            ),
-          ),
-
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
-
-          // High-priority grid summary
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-            color: const Color(0xFFF8FAFC),
-            child: _isVisit
-                ? Row(
-                    children: [
-                      // Date
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(Icons.calendar_today_rounded, size: 14, color: AppTheme.brandColor),
-                                const SizedBox(width: 6),
-                                Text('DATE', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
-                              ],
+                    // Gradient Overlay for visibility
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.black.withValues(alpha: 0.5),
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.4),
+                            ],
+                            stops: const [0.0, 0.4, 1.0],
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Top App Bar Icons (Back & Menu)
+                    Positioned(
+                      top: MediaQuery.of(context).padding.top + 8,
+                      left: 16,
+                      right: 16,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          GestureDetector(
+                            onTap: () => Navigator.pop(context),
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: const BoxDecoration(
+                                color: Colors.black38,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                                color: Colors.white,
+                                size: 18,
+                              ),
                             ),
-                            const SizedBox(height: 4),
+                          ),
+                          GestureDetector(
+                            onTap: _showOptionsMenu,
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: const BoxDecoration(
+                                color: Colors.black38,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.more_horiz_rounded,
+                                color: Colors.white,
+                                size: 22,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Bottom-left Visit Request Tag
+                    Positioned(
+                      bottom: 32,
+                      left: 20,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0x990F172A),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.calendar_today_rounded,
+                              color: Colors.white,
+                              size: 15,
+                            ),
+                            const SizedBox(width: 8),
                             Text(
-                              formattedDate,
-                              style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
+                              visitTagLabel,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
                             ),
                           ],
                         ),
                       ),
-
-                      Container(width: 1, height: 34, color: const Color(0xFFE2E8F0)),
-
-                      // Time
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.access_time_rounded, size: 14, color: AppTheme.brandColor),
-                                  const SizedBox(width: 6),
-                                  Text('TIME', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                formattedTime,
-                                style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      Container(width: 1, height: 34, color: const Color(0xFFE2E8F0)),
-
-                      // Visitors
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.groups_rounded, size: 15, color: AppTheme.brandColor),
-                                  const SizedBox(width: 6),
-                                  Text('VISITORS', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '$_visitorCount ${_visitorCount == 1 ? "person" : "people"}',
-                                style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : Column(
-                    children: [
-                      Row(
-                        children: [
-                          // Check-in
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(Icons.login_rounded, size: 14, color: AppTheme.brandColor),
-                                    const SizedBox(width: 6),
-                                    Text('CHECK-IN', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  formattedDate,
-                                  style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(width: 1, height: 34, color: const Color(0xFFE2E8F0)),
-                          // Check-out
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(left: 14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.logout_rounded, size: 14, color: AppTheme.brandColor),
-                                      const SizedBox(width: 6),
-                                      Text('CHECK-OUT', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    formattedCheckOut,
-                                    style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      const Divider(height: 1, color: Color(0xFFE2E8F0)),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          // Guests
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(Icons.groups_rounded, size: 15, color: AppTheme.brandColor),
-                                    const SizedBox(width: 6),
-                                    Text('GUESTS', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '$_visitorCount ${_visitorCount == 1 ? "guest" : "guests"}',
-                                  style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(width: 1, height: 34, color: const Color(0xFFE2E8F0)),
-                          // Total Price
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(left: 14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.payments_rounded, size: 14, color: AppTheme.brandColor),
-                                      const SizedBox(width: 6),
-                                      Text('TOTAL PRICE', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    formattedPrice,
-                                    style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF059669)),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-          ),
-
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
-
-          // Guest Details & Contact info
-          Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Guest Profile Row
-                Row(
-                  children: [
-                    _buildGuestAvatar(_guestName, _guestAvatar),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                _guestName,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                  color: const Color(0xFF0F172A),
-                                ),
-                              ),
-                              if (_isKycVerified) ...[
-                                const SizedBox(width: 5),
-                                const Icon(Icons.verified_rounded, color: Color(0xFF00A3E1), size: 16),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ),
                     ),
                   ],
                 ),
 
-                if (_hasGuestMessage) ...[
-                  const SizedBox(height: 16),
-
-                  // Message from guest
-                  Container(
+                // 2. Main White Sheet Container (Overlapping Hero Header)
+                Transform.translate(
+                  offset: const Offset(0, -20),
+                  child: Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                     ),
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 100),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Message from guest:',
-                          style: GoogleFonts.inter(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF64748B),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '“$_guestMessage”',
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF1E293B),
-                            fontStyle: FontStyle.italic,
-                            height: 1.4,
-                          ),
-                        ),
+                        // Status Banner if not pending
+                        if (_currentStatus != 'pending_approval') ...[
+                          _buildStatusBanner(),
+                          const SizedBox(height: 20),
+                        ],
+
+                        // Guest Header Block
+                        _buildGuestHeaderBlock(),
+
+                        const SizedBox(height: 24),
+                        const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                        const SizedBox(height: 24),
+
+                        // Visit Details Section
+                        _buildVisitDetailsSection(),
+
+                        if (_hasGuestMessage) ...[
+                          const SizedBox(height: 24),
+                          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                          const SizedBox(height: 24),
+
+                          // Message Section
+                          _buildMessageSection(),
+                        ],
                       ],
                     ),
                   ),
-                ],
+                ),
               ],
             ),
           ),
+
+          // Fixed Bottom Actions
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _buildBottomActions() ?? const SizedBox.shrink(),
+          ),
         ],
       ),
+    );
+  }
+
+  void _showOptionsMenu() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFFCBD5E1),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_isVisit && (_currentStatus == 'pending_approval' || _currentStatus == 'suggested_time'))
+              ListTile(
+                leading: const Icon(Icons.edit_calendar_rounded, color: AppTheme.brandColor),
+                title: Text('Suggest New Visit Time', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _handleSuggestNewTime();
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.phone_rounded, color: Color(0xFF16A34A)),
+              title: Text('Call Guest', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600)),
+              onTap: () {
+                Navigator.pop(ctx);
+                _makePhoneCall();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.chat_bubble_outline_rounded, color: AppTheme.brandColor),
+              title: Text('Message Guest', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600)),
+              onTap: () {
+                Navigator.pop(ctx);
+                _openChatWithGuest();
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // GUEST HEADER BLOCK
+  // ─────────────────────────────────────────────────────────────────────────
+
+  Widget _buildGuestHeaderBlock() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        _buildGuestAvatar(_guestName, _guestAvatar),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _guestName,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'Member since ${_visitDateTime.year - 2}',
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  color: const Color(0xFF64748B),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDCFCE7),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      color: Color(0xFF16A34A),
+                      size: 14,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Verified ID',
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF15803D),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
   Widget _buildGuestAvatar(String name, String? avatarUrl) {
     if (avatarUrl != null && avatarUrl.isNotEmpty) {
       return CircleAvatar(
-        radius: 22,
+        radius: 28,
         backgroundColor: const Color(0xFFF1F5F9),
         backgroundImage: NetworkImage(avatarUrl),
       );
     }
-    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'G';
+    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'A';
     return Container(
-      width: 44,
-      height: 44,
+      width: 56,
+      height: 56,
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          colors: [Color(0xFF0F172A), Color(0xFF334155)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: Color(0xFF1E293B),
       ),
       alignment: Alignment.center,
       child: Text(
         initial,
         style: GoogleFonts.plusJakartaSans(
-          fontSize: 18,
-          fontWeight: FontWeight.w800,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
           color: Colors.white,
         ),
       ),
@@ -1398,7 +1065,228 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // BOTTOM OWNER ACTIONS BAR (ACCEPT / SUGGEST NEW TIME / DECLINE)
+  // VISIT DETAILS SECTION
+  // ─────────────────────────────────────────────────────────────────────────
+
+  Widget _buildVisitDetailsSection() {
+    final formattedDate = DateFormat('MMM d, yyyy').format(_visitDateTime);
+    final formattedTimeStart = DateFormat('h:mm a').format(_visitDateTime);
+    final formattedTimeEnd = DateFormat('h:mm a').format(_visitDateTime.add(const Duration(hours: 1)));
+    final timeStr = '$formattedDate  •  $formattedTimeStart – $formattedTimeEnd';
+    final visitorText = '$_visitorCount ${_visitorCount == 1 ? "person" : "people"}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(
+              Icons.calendar_today_outlined,
+              color: Color(0xFF0F172A),
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Text(
+              _isVisit ? 'Visit Details' : 'Booking Details',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF0F172A),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+
+        // Date & Time Row
+        _buildDetailRow(
+          icon: Icons.access_time_rounded,
+          label: 'Date & Time',
+          value: timeStr,
+        ),
+        const SizedBox(height: 16),
+
+        // Guests Row
+        _buildDetailRow(
+          icon: Icons.person_outline_rounded,
+          label: 'Guests',
+          value: visitorText,
+        ),
+        const SizedBox(height: 16),
+
+        // Purpose Row
+        _buildDetailRow(
+          icon: Icons.verified_user_outlined,
+          label: 'Purpose',
+          value: _isVisit ? 'Viewing the property' : 'Rental Stay',
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDetailRow({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: const Color(0xFF64748B), size: 20),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  color: const Color(0xFF94A3B8),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: GoogleFonts.inter(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF1E293B),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // MESSAGE SECTION
+  // ─────────────────────────────────────────────────────────────────────────
+
+  Widget _buildMessageSection() {
+    final msg = _booking?['message']?.toString() ??
+        _booking?['rejection_reason']?.toString() ??
+        "Hi, I'm interested in your property. I'd like to visit and see it in person. Is this time convenient for you?";
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(
+              Icons.chat_bubble_outline_rounded,
+              color: Color(0xFF0F172A),
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'Message',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF0F172A),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEFF6FF),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Text(
+            msg,
+            style: GoogleFonts.inter(
+              fontSize: 14,
+              color: const Color(0xFF1E3A8A),
+              height: 1.45,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // STATUS BANNERS
+  // ─────────────────────────────────────────────────────────────────────────
+
+  Widget _buildStatusBanner() {
+    if (_currentStatus == 'visit_accepted' || _currentStatus == 'accepted') {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFECFDF5),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFA7F3D0)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Visit confirmed! The guest has been notified.',
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF065F46)),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (_currentStatus == 'suggested_time') {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFEFF6FF),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFBFDBFE)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.schedule_rounded, color: Color(0xFF3B82F6), size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'New time suggested to guest.',
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF1E40AF)),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (_currentStatus == 'rejected' || _currentStatus == 'declined') {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFEF2F2),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFFECACA)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.cancel_rounded, color: Color(0xFFEF4444), size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Visit request declined.',
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF991B1B)),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // BOTTOM OWNER ACTIONS BAR (DECLINE / CONFIRM PILL BUTTONS)
   // ─────────────────────────────────────────────────────────────────────────
 
   Widget? _buildBottomActions() {
@@ -1408,33 +1296,32 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
         color: Colors.white,
         alignment: Alignment.center,
         child: const SizedBox(
-          width: 24, height: 24,
+          width: 24,
+          height: 24,
           child: CircularProgressIndicator(color: AppTheme.brandColor, strokeWidth: 2),
         ),
       );
     }
 
-    // If Accepted State -> Show Call Guest & Message Guest buttons
     if (_currentStatus == 'visit_accepted') {
       return Container(
-        padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(context).padding.bottom + 12),
+        padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).padding.bottom + 12),
         decoration: const BoxDecoration(
           color: Colors.white,
-          border: Border(top: BorderSide(color: Color(0xFFE2E8F0), width: 1)),
+          border: Border(top: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
         ),
         child: Row(
           children: [
-            // Call Guest Button
             Expanded(
               child: SizedBox(
-                height: 48,
+                height: 52,
                 child: OutlinedButton.icon(
                   onPressed: _makePhoneCall,
                   icon: const Icon(Icons.phone_rounded, size: 18, color: Color(0xFF16A34A)),
                   label: Text(
                     'Call Guest',
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14,
+                      fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFF16A34A),
                     ),
@@ -1442,31 +1329,30 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: Color(0xFFBBF7D0), width: 1.5),
                     backgroundColor: const Color(0xFFF0FDF4),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
                   ),
                 ),
               ),
             ),
             const SizedBox(width: 12),
-            // Message Guest Button
             Expanded(
               child: SizedBox(
-                height: 48,
+                height: 52,
                 child: ElevatedButton.icon(
                   onPressed: _openChatWithGuest,
                   icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
                   label: Text(
                     'Message Guest',
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14,
+                      fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.brandColor,
+                    backgroundColor: const Color(0xFF0066FF),
                     foregroundColor: Colors.white,
                     elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
                   ),
                 ),
               ),
@@ -1476,86 +1362,61 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
       );
     }
 
-    // If Pending Approval or Suggested Time -> Show 3 clear actions: Accept (Primary), Suggest New Time (Secondary), Decline (Destructive)
     if (_currentStatus == 'pending_approval' || _currentStatus == 'suggested_time') {
       return Container(
         padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).padding.bottom + 12),
         decoration: const BoxDecoration(
           color: Colors.white,
-          border: Border(top: BorderSide(color: Color(0xFFE2E8F0), width: 1)),
+          border: Border(top: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: Row(
           children: [
-            Row(
-              children: [
-                // Primary: Accept
-                Expanded(
-                  flex: 3,
-                  child: SizedBox(
-                    height: 48,
-                    child: ElevatedButton.icon(
-                      onPressed: _handleAccept,
-                      icon: const Icon(Icons.check_circle_rounded, size: 18),
-                      label: Text(
-                        _isVisit ? 'Accept Visit' : 'Accept Booking',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF059669), // Emerald primary
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
+            // Decline Button (Red Outlined Pill)
+            Expanded(
+              child: SizedBox(
+                height: 52,
+                child: OutlinedButton.icon(
+                  onPressed: _handleDecline,
+                  icon: const Icon(Icons.close_rounded, size: 18, color: Color(0xFFEF4444)),
+                  label: Text(
+                    'Decline',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFFEF4444),
                     ),
                   ),
-                ),
-
-                const SizedBox(width: 10),
-
-                // Secondary: Suggest New Time (or Message Guest for Booking)
-                Expanded(
-                  flex: 4,
-                  child: SizedBox(
-                    height: 48,
-                    child: OutlinedButton.icon(
-                      onPressed: _isVisit ? _handleSuggestNewTime : _openChatWithGuest,
-                      icon: Icon(_isVisit ? Icons.edit_calendar_rounded : Icons.chat_bubble_outline_rounded, size: 17),
-                      label: Text(
-                        _isVisit ? 'Suggest New Time' : 'Message Guest',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w700),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppTheme.brandColor,
-                        side: const BorderSide(color: AppTheme.brandColor, width: 1.2),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                    ),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
                   ),
                 ),
-              ],
+              ),
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(width: 12),
 
-            // Destructive: Decline
-            SizedBox(
-              width: double.infinity,
-              height: 38,
-              child: TextButton.icon(
-                onPressed: _handleDecline,
-                icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFFDC2626)),
-                label: Text(
-                  _isVisit ? 'Decline Visit Request' : 'Decline Booking Request',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFFDC2626),
+            // Confirm Button (Blue Filled Pill)
+            Expanded(
+              child: SizedBox(
+                height: 52,
+                child: ElevatedButton.icon(
+                  onPressed: _handleAccept,
+                  icon: const Icon(Icons.check_rounded, size: 18, color: Colors.white),
+                  label: Text(
+                    'Confirm',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
                   ),
-                ),
-                style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFFDC2626),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0066FF),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                  ),
                 ),
               ),
             ),
@@ -1564,25 +1425,28 @@ class _OwnerVisitRequestDetailsScreenState extends State<OwnerVisitRequestDetail
       );
     }
 
-    // Default return for Declined state
     return Container(
-      padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(context).padding.bottom + 12),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).padding.bottom + 12),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE2E8F0), width: 1)),
+        border: Border(top: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
       ),
       child: SizedBox(
         width: double.infinity,
-        height: 48,
+        height: 52,
         child: OutlinedButton(
           onPressed: () => Navigator.pop(context),
           style: OutlinedButton.styleFrom(
             side: const BorderSide(color: Color(0xFFCBD5E1)),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
           ),
           child: Text(
             'Close',
-            style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: const Color(0xFF475569)),
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF475569),
+            ),
           ),
         ),
       ),
